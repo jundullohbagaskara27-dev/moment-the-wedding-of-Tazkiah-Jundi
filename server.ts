@@ -29,6 +29,7 @@ interface GuestSubmission {
   framedImageUrl: string;
   filterId: string;
   frameThemeId: string;
+  layoutMode?: string;
   voiceNoteUrl: string | null;
   voiceDurationSec: number;
   createdAt: string;
@@ -185,6 +186,7 @@ async function startServer() {
       framedImageDataUrl?: string;
       filterId?: string;
       frameThemeId?: string;
+      layoutMode?: string;
       voiceNoteDataUrl?: string | null;
       voiceDurationSec?: number;
     };
@@ -217,7 +219,11 @@ async function startServer() {
       wish: typeof body.wish === 'string' ? body.wish.trim().slice(0, 500) : '',
       framedImageUrl,
       filterId: typeof body.filterId === 'string' ? body.filterId.slice(0, 30) : 'asli',
-      frameThemeId: typeof body.frameThemeId === 'string' ? body.frameThemeId.slice(0, 30) : 'emerald',
+      frameThemeId: typeof body.frameThemeId === 'string' ? body.frameThemeId.slice(0, 30) : 'mirror',
+      layoutMode:
+        body.layoutMode === 'grid-9-16' || body.layoutMode === 'single-4-3'
+          ? body.layoutMode
+          : 'single-4-3',
       voiceNoteUrl,
       voiceDurationSec:
         typeof body.voiceDurationSec === 'number' && Number.isFinite(body.voiceDurationSec)

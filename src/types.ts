@@ -11,6 +11,8 @@ export type PhotoboothStep =
 
 export type AppSection = 'photobooth' | 'qr-studio' | 'gallery';
 
+export type PhotoLayoutMode = 'single-4-3' | 'grid-9-16';
+
 export type PhotoFilterId =
   | 'asli'
   | 'bw'
@@ -40,9 +42,16 @@ export interface GuestSubmission {
   framedImageUrl: string;
   filterId: PhotoFilterId | string;
   frameThemeId: FrameThemeId | string;
+  layoutMode?: PhotoLayoutMode | string;
   voiceNoteUrl: string | null;
   voiceDurationSec: number;
   createdAt: string;
+}
+
+export interface SlotTransform {
+  zoom: number;
+  offsetX: number;
+  offsetY: number;
 }
 
 export interface PhotoAdjustment {
@@ -51,4 +60,5 @@ export interface PhotoAdjustment {
   zoom: number;
   offsetX: number;
   offsetY: number;
+  slotTransforms?: SlotTransform[];
 }

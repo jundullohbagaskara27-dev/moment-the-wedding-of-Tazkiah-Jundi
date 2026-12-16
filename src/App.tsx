@@ -4,6 +4,7 @@ import type {
   EventConfig,
   GuestSubmission,
   PhotoAdjustment,
+  PhotoLayoutMode,
   PhotoboothStep,
 } from './types';
 import { composeFramedPhotoDataUrl } from './utils/photoComposer';
@@ -44,7 +45,8 @@ export default function App() {
   const [isHostMode, setIsHostMode] = useState<boolean>(false);
 
   // Active photobooth session state
-  const [rawPhotoDataUrl, setRawPhotoDataUrl] = useState<string | null>(null);
+  const [layoutMode, setLayoutMode] = useState<PhotoLayoutMode>('single-4-3');
+  const [capturedPhotos, setCapturedPhotos] = useState<string[]>([]);
   const [adjustment, setAdjustment] = useState<PhotoAdjustment>(INITIAL_ADJUSTMENT);
   const [framedPhotoDataUrl, setFramedPhotoDataUrl] = useState<string | null>(null);
   const [voiceNoteDataUrl, setVoiceNoteDataUrl] = useState<string | null>(null);
@@ -89,14 +91,26 @@ export default function App() {
   }, [loadInitialData]);
 
   const resetPhotoboothSession = (nextStep: PhotoboothStep) => {
-    setRawPhotoDataUrl(null);
-    setAdjustment(INITIAL_ADJUSTMENT);
+    setCapturedPhotos([]);
+    setAdjustment({
+      ...INITIAL_ADJUSTMENT,
+      frameThemeId: layoutMode === 'grid-9-16' ? 'floral' : 'mirror',
+    });
     setFramedPhotoDataUrl(null);
     setVoiceNoteDataUrl(null);
     setVoiceDurationSec(0);
     setLatestSubmission(null);
     setSection('photobooth');
     setStep(nextStep);
+  };
+
+  const handleChangeLayoutMode = (nextMode: PhotoLayoutMode) => {
+    setLayoutMode(nextMode);
+    if (nextMode === 'grid-9-16' && adjustment.frameThemeId === 'mirror') {
+      setAdjustment((prev) => ({ ...prev, frameThemeId: 'floral' }));
+    } else if (nextMode === 'single-4-3' && adjustment.frameThemeId !== 'mirror') {
+      setAdjustment((prev) => ({ ...prev, frameThemeId: 'mirror' }));
+    }
   };
 
   const handleUpdateConfig = async (
@@ -123,14 +137,23 @@ export default function App() {
   };
 
   const handleSubmitGuestEntry = async (guestName: string, wish: string) => {
-    if (!rawPhotoDataUrl) {
+    if (capturedPhotos.length === 0) {
       throw new Error('Foto belum tersedia.');
     }
 
+    const effectiveThemeId =
+      layoutMode === 'grid-9-16' && adjustment.frameThemeId === 'mirror'
+        ? 'floral'
+        : adjustment.frameThemeId;
+
     // Render final framed photo stamped with guest name
     const personalizedFramedDataUrl = await composeFramedPhotoDataUrl({
-      sourceImageDataUrl: rawPhotoDataUrl,
-      adjustment,
+      photos: capturedPhotos,
+      layoutMode,
+      adjustment: {
+        ...adjustment,
+        frameThemeId: effectiveThemeId,
+      },
       coupleNames: config.coupleNames,
       eventDate: config.eventDate,
       guestName,
@@ -144,7 +167,8 @@ export default function App() {
         wish,
         framedImageDataUrl: personalizedFramedDataUrl,
         filterId: adjustment.filterId,
-        frameThemeId: adjustment.frameThemeId,
+        frameThemeId: effectiveThemeId,
+        layoutMode,
         voiceNoteDataUrl,
         voiceDurationSec,
       }),
@@ -205,24 +229,27 @@ export default function App() {
   if (step === 'camera') {
     return (
       <CameraStep
+        layoutMode={layoutMode}
+        onChangeLayoutMode={handleChangeLayoutMode}
         onBack={() => setStep('welcome')}
-        onCaptured={(dataUrl) => {
-          setRawPhotoDataUrl(dataUrl);
+        onCaptured={(photos) => {
+          setCapturedPhotos(photos);
           setStep('edit');
         }}
       />
     );
   }
 
-  if (step === 'edit' && rawPhotoDataUrl) {
+  if (step === 'edit' && capturedPhotos.length > 0) {
     return (
       <EditPhotoStep
         config={config}
-        rawPhotoDataUrl={rawPhotoDataUrl}
+        photos={capturedPhotos}
+        layoutMode={layoutMode}
         adjustment={adjustment}
         onChangeAdjustment={setAdjustment}
         onRetake={() => {
-          setRawPhotoDataUrl(null);
+          setCapturedPhotos([]);
           setStep('camera');
         }}
         onConfirm={(framedUrl) => {

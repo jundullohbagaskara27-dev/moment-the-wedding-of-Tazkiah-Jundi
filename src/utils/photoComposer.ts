@@ -1,4 +1,10 @@
-import type { FrameThemeId, PhotoAdjustment, PhotoFilterId } from '../types';
+import type {
+  FrameThemeId,
+  PhotoAdjustment,
+  PhotoFilterId,
+  PhotoLayoutMode,
+  SlotTransform,
+} from '../types';
 import {
   drawFloralCornerOnCanvas,
   drawFloralDividerOnCanvas,
@@ -38,19 +44,21 @@ export interface FrameTheme {
   hasWatercolorBg?: boolean;
   isMirrorFrame?: boolean;
   isNoFrame?: boolean;
+  onlyForLayout?: PhotoLayoutMode;
 }
 
 export const FRAME_THEMES: FrameTheme[] = [
   {
     id: 'mirror',
-    label: 'Cermin Klasik',
+    label: 'Cermin Hitam',
     bgPrimary: '#120807',
     bgSecondary: '#120807',
     accentGold: '#C8BFA8',
     textPrimary: '#F5EFE6',
     textMuted: '#C7BDB1',
-    swatchColor: '#2B2220',
+    swatchColor: '#1E1412',
     isMirrorFrame: true,
+    onlyForLayout: 'single-4-3',
   },
   {
     id: 'none',
@@ -86,7 +94,7 @@ export const FRAME_THEMES: FrameTheme[] = [
   },
   {
     id: 'maroon',
-    label: 'Maroon',
+    label: 'Merah Nude',
     bgPrimary: '#6E2034',
     bgSecondary: '#47101F',
     accentGold: '#E7C88B',
@@ -105,6 +113,12 @@ export const FRAME_THEMES: FrameTheme[] = [
     swatchColor: '#EDE4D3',
   },
 ];
+
+export function getAvailableFramesForLayout(layoutMode: PhotoLayoutMode): FrameTheme[] {
+  return FRAME_THEMES.filter(
+    (t) => !t.onlyForLayout || t.onlyForLayout === layoutMode
+  );
+}
 
 export function getFilterCss(filterId: PhotoFilterId): string {
   return PHOTO_FILTERS.find((f) => f.id === filterId)?.cssFilter ?? 'none';
@@ -158,7 +172,8 @@ function drawCoverFittedImage(
   boxY: number,
   boxW: number,
   boxH: number,
-  adjustment: PhotoAdjustment,
+  transform: SlotTransform,
+  filterId: PhotoFilterId,
   filterCss: string
 ) {
   const imgAspect = img.width / img.height;
@@ -173,14 +188,14 @@ function drawCoverFittedImage(
     drawH = boxW / imgAspect;
   }
 
-  const zoom = Math.max(1, Math.min(2.4, adjustment.zoom));
+  const zoom = Math.max(1, Math.min(2.4, transform.zoom));
   drawW *= zoom;
   drawH *= zoom;
 
   const maxOffsetX = Math.max(0, (drawW - boxW) / 2);
   const maxOffsetY = Math.max(0, (drawH - boxH) / 2);
-  const clampedX = Math.max(-1, Math.min(1, adjustment.offsetX)) * maxOffsetX;
-  const clampedY = Math.max(-1, Math.min(1, adjustment.offsetY)) * maxOffsetY;
+  const clampedX = Math.max(-1, Math.min(1, transform.offsetX)) * maxOffsetX;
+  const clampedY = Math.max(-1, Math.min(1, transform.offsetY)) * maxOffsetY;
 
   const drawX = boxX + (boxW - drawW) / 2 + clampedX;
   const drawY = boxY + (boxH - drawH) / 2 + clampedY;
@@ -189,7 +204,7 @@ function drawCoverFittedImage(
   ctx.drawImage(img, drawX, drawY, drawW, drawH);
   ctx.filter = 'none';
 
-  if (adjustment.filterId === 'vintage' || adjustment.filterId === 'sepia') {
+  if (filterId === 'vintage' || filterId === 'sepia') {
     const cx = boxX + boxW / 2;
     const cy = boxY + boxH / 2;
     const vig = ctx.createRadialGradient(
@@ -208,18 +223,234 @@ function drawCoverFittedImage(
 }
 
 export async function composeFramedPhotoDataUrl(params: {
-  sourceImageDataUrl: string;
+  photos: string[];
+  layoutMode: PhotoLayoutMode;
   adjustment: PhotoAdjustment;
   coupleNames: string;
   eventDate: string;
   guestName?: string;
 }): Promise<string> {
-  const { sourceImageDataUrl, adjustment, coupleNames, eventDate, guestName } = params;
-  const img = await loadImage(sourceImageDataUrl);
+  const { photos, layoutMode, adjustment, coupleNames, eventDate, guestName } = params;
+  const loadedImages = await Promise.all(photos.map((src) => loadImage(src)));
   const theme = getFrameTheme(adjustment.frameThemeId);
   const filterCss = getFilterCss(adjustment.filterId);
 
-  // Full 9:16 mobile Story resolution (1080 x 1920)
+  const getSlotTransform = (index: number): SlotTransform =>
+    adjustment.slotTransforms?.[index] ?? {
+      zoom: adjustment.zoom,
+      offsetX: adjustment.offsetX,
+      offsetY: adjustment.offsetY,
+    };
+
+  // ==========================================================
+  // MODE A: 4:3 (Portrait 3:4 / 4:5 · 1 Foto)
+  // ==========================================================
+  if (layoutMode === 'single-4-3') {
+    const img = loadedImages[0];
+    const transform = getSlotTransform(0);
+
+    // 1. Black Vintage Mirror Frame (restricted to 4:3 · 1 Foto)
+    if (theme.isMirrorFrame) {
+      const W = 1080;
+      const H = 1440; // clean 3:4 portrait phone ratio
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas 2D unavailable');
+
+      ctx.fillStyle = '#120807';
+      ctx.fillRect(0, 0, W, H);
+
+      const frameImg = await loadImage(MIRROR_FRAME_BG_URL);
+      const offsetY = 45; // centers 1080x1350 mirror inside 1080x1440
+      ctx.drawImage(frameImg, 0, offsetY, 1080, 1350);
+
+      const cx = 539;
+      const cy = offsetY + 660;
+      const rx = 261;
+      const ry = 364;
+      const boxX = cx - rx;
+      const boxY = cy - ry;
+      const boxW = rx * 2;
+      const boxH = ry * 2;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.clip();
+
+      drawCoverFittedImage(
+        ctx,
+        img,
+        boxX,
+        boxY,
+        boxW,
+        boxH,
+        transform,
+        adjustment.filterId,
+        filterCss
+      );
+
+      ctx.strokeStyle = 'rgba(18, 12, 10, 0.52)';
+      ctx.lineWidth = 10;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx + 2, ry + 2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      if (guestName && guestName.trim()) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(245, 239, 230, 0.85)';
+        ctx.font = 'italic 500 24px "Playfair Display", Georgia, serif';
+        ctx.fillText(`Captured by ${guestName.trim()} · ${eventDate}`, W / 2, H - 16);
+        ctx.restore();
+      }
+
+      return canvas.toDataURL('image/jpeg', 0.92);
+    }
+
+    const W = 1080;
+    const H = 1440;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D unavailable');
+
+    // 2. Tanpa Frame (Full-bleed 4:3 / 3:4)
+    if (theme.isNoFrame) {
+      drawCoverFittedImage(
+        ctx,
+        img,
+        0,
+        0,
+        W,
+        H,
+        transform,
+        adjustment.filterId,
+        filterCss
+      );
+      return canvas.toDataURL('image/jpeg', 0.92);
+    }
+
+    // 3. Standard Ornate 4:3 (3:4) Frame (Taman Bunga, Emerald, Maroon, Ivory)
+    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+    bgGrad.addColorStop(0, theme.bgPrimary);
+    bgGrad.addColorStop(1, theme.bgSecondary);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    if (theme.hasWatercolorBg) {
+      try {
+        const bgImg = await loadImage(WATERCOLOR_THEME_BG_URL);
+        const scale = Math.max(W / bgImg.width, H / bgImg.height);
+        const bgW = bgImg.width * scale;
+        const bgH = bgImg.height * scale;
+        ctx.save();
+        ctx.drawImage(bgImg, (W - bgW) / 2, (H - bgH) / 2, bgW, bgH);
+        const veil = ctx.createLinearGradient(0, 0, 0, H);
+        veil.addColorStop(0, 'rgba(250, 245, 237, 0.25)');
+        veil.addColorStop(0.14, 'rgba(250, 245, 237, 0.74)');
+        veil.addColorStop(0.84, 'rgba(250, 245, 237, 0.35)');
+        veil.addColorStop(1, 'rgba(250, 245, 237, 0.78)');
+        ctx.fillStyle = veil;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      } catch {
+        // fallback
+      }
+    }
+
+    ctx.strokeStyle = theme.accentGold;
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(32, 32, W - 64, H - 64);
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(48, 48, W - 96, H - 96);
+    ctx.globalAlpha = 1;
+
+    if (!theme.hasWatercolorBg) {
+      const petalColor =
+        theme.id === 'ivory' ? '#DFA6AE' : theme.id === 'maroon' ? '#F3C4CC' : '#EED1D6';
+      const leafColor = theme.id === 'ivory' ? '#6D856F' : '#8BA88E';
+      drawFloralCornerOnCanvas(ctx, 52, 52, 1, 1, 1.25, petalColor, leafColor, theme.accentGold);
+      drawFloralCornerOnCanvas(ctx, W - 52, 52, -1, 1, 1.25, petalColor, leafColor, theme.accentGold);
+      drawFloralCornerOnCanvas(ctx, 52, H - 52, 1, -1, 1.25, petalColor, leafColor, theme.accentGold);
+      drawFloralCornerOnCanvas(ctx, W - 52, H - 52, -1, -1, 1.25, petalColor, leafColor, theme.accentGold);
+    } else {
+      drawCornerFlourish(ctx, 52, 52, 1, 1, theme.accentGold);
+      drawCornerFlourish(ctx, W - 52, 52, -1, 1, theme.accentGold);
+      drawCornerFlourish(ctx, 52, H - 52, 1, -1, theme.accentGold);
+      drawCornerFlourish(ctx, W - 52, H - 52, -1, -1, theme.accentGold);
+    }
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = theme.textMuted;
+    ctx.font = '600 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('THE WEDDING OF', W / 2, 128);
+
+    ctx.fillStyle = theme.hasWatercolorBg ? theme.textPrimary : theme.accentGold;
+    ctx.font = '600 62px "Playfair Display", Georgia, serif';
+    ctx.fillText(coupleNames, W / 2, 198);
+
+    const divPetal = theme.id === 'ivory' ? '#DFA6AE' : '#F3C7CD';
+    const divLeaf = theme.id === 'ivory' ? '#6D856F' : '#8BA88E';
+    drawFloralDividerOnCanvas(ctx, W / 2, 232, divPetal, divLeaf, theme.accentGold);
+
+    const photoX = 112;
+    const photoY = 276;
+    const photoW = W - 224; // 856
+    const photoH = 944;
+    const archRadius = 28;
+
+    ctx.strokeStyle = theme.accentGold;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(photoX - 6, photoY - 6, photoW + 12, photoH + 12, archRadius + 4);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(photoX, photoY, photoW, photoH, archRadius);
+    ctx.clip();
+    drawCoverFittedImage(
+      ctx,
+      img,
+      photoX,
+      photoY,
+      photoW,
+      photoH,
+      transform,
+      adjustment.filterId,
+      filterCss
+    );
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = theme.textPrimary;
+    ctx.font = 'italic 500 30px "Playfair Display", Georgia, serif';
+    ctx.fillText(
+      guestName && guestName.trim() ? `Captured by ${guestName.trim()}` : 'Capture Moment',
+      W / 2,
+      1312
+    );
+
+    ctx.fillStyle = theme.textMuted;
+    ctx.font = '500 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(eventDate.toUpperCase(), W / 2, 1356);
+
+    return canvas.toDataURL('image/jpeg', 0.92);
+  }
+
+  // ==========================================================
+  // MODE B: 9:16 Story · Grid 4 Foto (1080 x 1920, 2x2 grid)
+  // Note: Black mirror frame is excluded from 9:16 mode.
+  // ==========================================================
   const W = 1080;
   const H = 1920;
   const canvas = document.createElement('canvas');
@@ -228,72 +459,45 @@ export async function composeFramedPhotoDataUrl(params: {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D unavailable');
 
-  // 1. No Frame (Full-bleed 9:16 Story)
-  if (theme.isNoFrame) {
-    drawCoverFittedImage(ctx, img, 0, 0, W, H, adjustment, filterCss);
-    return canvas.toDataURL('image/jpeg', 0.92);
-  }
+  const safeImages = [0, 1, 2, 3].map((idx) => loadedImages[idx % loadedImages.length]);
 
-  // 2. Vintage Mirror Frame on seamless 9:16 Story canvas
-  if (theme.isMirrorFrame) {
-    ctx.fillStyle = '#120807';
+  // 1. Tanpa Frame 9:16 Grid 4 Foto (full-bleed Story 2x2 collage)
+  if (theme.isNoFrame) {
+    ctx.fillStyle = '#FAF9F6';
     ctx.fillRect(0, 0, W, H);
 
-    const frameImg = await loadImage(MIRROR_FRAME_BG_URL);
-    const frameOffsetY = 285; // centers 1080x1350 artwork inside 1080x1920
-    const frameH = 1350;
-    ctx.drawImage(frameImg, 0, frameOffsetY, W, frameH);
+    const gap = 12;
+    const cellW = (W - gap * 3) / 2;
+    const cellH = (H - gap * 3) / 2;
 
-    // Gentle edge taper at bottom of 1350 artwork so beaded curls fade naturally into #120807
-    const bottomFade = ctx.createLinearGradient(0, frameOffsetY + frameH - 70, 0, frameOffsetY + frameH + 4);
-    bottomFade.addColorStop(0, 'rgba(18, 8, 7, 0)');
-    bottomFade.addColorStop(1, 'rgba(18, 8, 7, 1)');
-    ctx.fillStyle = bottomFade;
-    ctx.fillRect(0, frameOffsetY + frameH - 70, W, 74);
+    for (let i = 0; i < 4; i++) {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const cx = gap + col * (cellW + gap);
+      const cy = gap + row * (cellH + gap);
 
-    // Oval aperture aligned to 1080x1350 artwork offset by frameOffsetY
-    const cx = 539;
-    const cy = frameOffsetY + 660;
-    const rx = 261;
-    const ry = 364;
-    const boxX = cx - rx;
-    const boxY = cy - ry;
-    const boxW = rx * 2;
-    const boxH = ry * 2;
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.clip();
-
-    drawCoverFittedImage(ctx, img, boxX, boxY, boxW, boxH, adjustment, filterCss);
-
-    ctx.strokeStyle = 'rgba(18, 12, 10, 0.52)';
-    ctx.lineWidth = 10;
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
-    ctx.shadowBlur = 16;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx + 2, ry + 2, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    // Subtle Story footer caption in lower #120807 margin
-    ctx.save();
-    ctx.textAlign = 'center';
-    if (guestName && guestName.trim()) {
-      ctx.fillStyle = 'rgba(245, 239, 230, 0.88)';
-      ctx.font = 'italic 500 30px "Playfair Display", Georgia, serif';
-      ctx.fillText(`Captured by ${guestName.trim()}`, W / 2, H - 148);
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(cx, cy, cellW, cellH, 16);
+      ctx.clip();
+      drawCoverFittedImage(
+        ctx,
+        safeImages[i],
+        cx,
+        cy,
+        cellW,
+        cellH,
+        getSlotTransform(i),
+        adjustment.filterId,
+        filterCss
+      );
+      ctx.restore();
     }
-    ctx.fillStyle = 'rgba(199, 189, 177, 0.72)';
-    ctx.font = '500 22px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(eventDate.toUpperCase(), W / 2, H - 100);
-    ctx.restore();
 
     return canvas.toDataURL('image/jpeg', 0.92);
   }
 
-  // 3. Standard Story Frames (Taman Bunga, Emerald, Maroon, Ivory) at 1080 x 1920
+  // 2. Ornate 9:16 Story Grid 4 Foto (Taman Bunga, Emerald, Maroon, Ivory)
   const bgGrad = ctx.createLinearGradient(0, 0, W, H);
   bgGrad.addColorStop(0, theme.bgPrimary);
   bgGrad.addColorStop(1, theme.bgSecondary);
@@ -317,16 +521,14 @@ export async function composeFramedPhotoDataUrl(params: {
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
     } catch {
-      // fallback to gradient already drawn
+      // fallback
     }
   }
 
-  // Decorative outer borders
   ctx.strokeStyle = theme.accentGold;
   ctx.globalAlpha = 0.55;
   ctx.lineWidth = 3;
   ctx.strokeRect(36, 36, W - 72, H - 72);
-
   ctx.globalAlpha = 0.28;
   ctx.lineWidth = 1.5;
   ctx.strokeRect(52, 52, W - 104, H - 104);
@@ -347,56 +549,70 @@ export async function composeFramedPhotoDataUrl(params: {
     drawCornerFlourish(ctx, W - 56, H - 56, -1, -1, theme.accentGold);
   }
 
-  // Header typography
   ctx.textAlign = 'center';
   ctx.fillStyle = theme.textMuted;
   ctx.font = '600 24px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('THE WEDDING OF', W / 2, 164);
+  ctx.fillText('THE WEDDING OF', W / 2, 152);
 
   ctx.fillStyle = theme.hasWatercolorBg ? theme.textPrimary : theme.accentGold;
-  ctx.font = '600 68px "Playfair Display", Georgia, serif';
-  ctx.fillText(coupleNames, W / 2, 244);
+  ctx.font = '600 66px "Playfair Display", Georgia, serif';
+  ctx.fillText(coupleNames, W / 2, 232);
 
   const divPetal = theme.id === 'ivory' ? '#DFA6AE' : '#F3C7CD';
   const divLeaf = theme.id === 'ivory' ? '#6D856F' : '#8BA88E';
-  drawFloralDividerOnCanvas(ctx, W / 2, 282, divPetal, divLeaf, theme.accentGold);
+  drawFloralDividerOnCanvas(ctx, W / 2, 270, divPetal, divLeaf, theme.accentGold);
 
-  // Tall 9:16 Story inner photo window
-  const photoX = 110;
-  const photoY = 334;
-  const photoW = W - 220; // 860
-  const photoH = 1290; // 2:3 tall portrait inside Story
-  const archRadius = 30;
+  // 2x2 Grid Area inside 1080 x 1920
+  const gridLeft = 92;
+  const gridTop = 324;
+  const gridW = W - 184; // 896
+  const gridH = 1316;
+  const gap = 22;
+  const cellW = (gridW - gap) / 2; // 437
+  const cellH = (gridH - gap) / 2; // 647
 
-  ctx.strokeStyle = theme.accentGold;
-  ctx.lineWidth = 3.5;
-  ctx.beginPath();
-  ctx.roundRect(photoX - 7, photoY - 7, photoW + 14, photoH + 14, archRadius + 5);
-  ctx.stroke();
+  for (let i = 0; i < 4; i++) {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const cellX = gridLeft + col * (cellW + gap);
+    const cellY = gridTop + row * (cellH + gap);
 
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(photoX, photoY, photoW, photoH, archRadius);
-  ctx.clip();
+    ctx.strokeStyle = theme.accentGold;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(cellX - 4, cellY - 4, cellW + 8, cellH + 8, 20);
+    ctx.stroke();
 
-  drawCoverFittedImage(ctx, img, photoX, photoY, photoW, photoH, adjustment, filterCss);
-  ctx.restore();
-
-  // Footer typography
-  ctx.textAlign = 'center';
-  if (guestName && guestName.trim()) {
-    ctx.fillStyle = theme.textPrimary;
-    ctx.font = 'italic 500 34px "Playfair Display", Georgia, serif';
-    ctx.fillText(`Captured by ${guestName.trim()}`, W / 2, 1738);
-  } else {
-    ctx.fillStyle = theme.textPrimary;
-    ctx.font = 'italic 500 32px "Playfair Display", Georgia, serif';
-    ctx.fillText('Capture Moment', W / 2, 1738);
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(cellX, cellY, cellW, cellH, 16);
+    ctx.clip();
+    drawCoverFittedImage(
+      ctx,
+      safeImages[i],
+      cellX,
+      cellY,
+      cellW,
+      cellH,
+      getSlotTransform(i),
+      adjustment.filterId,
+      filterCss
+    );
+    ctx.restore();
   }
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = theme.textPrimary;
+  ctx.font = 'italic 500 34px "Playfair Display", Georgia, serif';
+  ctx.fillText(
+    guestName && guestName.trim() ? `Captured by ${guestName.trim()}` : 'Capture Moment',
+    W / 2,
+    1742
+  );
 
   ctx.fillStyle = theme.textMuted;
   ctx.font = '500 22px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(eventDate.toUpperCase(), W / 2, 1790);
+  ctx.fillText(eventDate.toUpperCase(), W / 2, 1794);
 
   return canvas.toDataURL('image/jpeg', 0.92);
 }

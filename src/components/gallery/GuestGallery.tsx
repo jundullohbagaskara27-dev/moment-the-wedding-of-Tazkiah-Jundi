@@ -266,7 +266,11 @@ export const GuestGallery: React.FC<GuestGalleryProps> = ({
                         src={item.framedImageUrl}
                         alt={`Foto ${item.guestName}`}
                         referrerPolicy="no-referrer"
-                        className="aspect-[9/16] w-full object-cover transition-transform duration-300 hover:scale-[1.02]"
+                        className={`${
+                          item.layoutMode === 'single-4-3'
+                            ? 'aspect-[3/4]'
+                            : 'aspect-[9/16]'
+                        } w-full object-cover transition-transform duration-300 hover:scale-[1.02]`}
                       />
                     </button>
 
