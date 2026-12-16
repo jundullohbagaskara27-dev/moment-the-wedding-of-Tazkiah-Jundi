@@ -1,0 +1,6 @@
+{
+  "name": "The Wedding of Tazkiah & Jundi — Virtual Photobooth",
+  "description": "Capture moment the wedding of Tazkiah & Jundi: interactive virtual photobooth with filters, voice wishes, printed QR table cards, and wedding guest gallery.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
