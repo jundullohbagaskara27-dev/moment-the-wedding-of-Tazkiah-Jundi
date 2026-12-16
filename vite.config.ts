@@ -6,6 +6,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    base: '/moment-the-wedding-of-Tazkiah-Jundi/',
     plugins: [
       react(),
       tailwindcss(),
