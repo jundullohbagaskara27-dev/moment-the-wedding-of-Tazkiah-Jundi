@@ -155,8 +155,10 @@ export const QrCardStudio: React.FC<QrCardStudioProps> = ({
     setVenueDraft(config.venue);
   }, [config.coupleNames, config.eventDate, config.venue]);
 
-  const boothUrl =
-    typeof window !== 'undefined' ? `${window.location.origin}/?mode=booth` : '';
+  const DEFAULT_GITHUB_PAGES_URL =
+    'https://jundullohbagaskara27-dev.github.io/moment-the-wedding-of-Tazkiah-Jundi/';
+
+  const [boothUrl, setBoothUrl] = useState<string>(DEFAULT_GITHUB_PAGES_URL);
 
   const activePalette =
     CARD_COLORS.find((c) => c.id === config.qrCardColor) ?? CARD_COLORS[0];
@@ -729,11 +731,11 @@ export const QrCardStudio: React.FC<QrCardStudioProps> = ({
                 </h2>
                 <div className="mt-2 flex items-center gap-2">
                   <input
-                    type="text"
-                    readOnly
+                    type="url"
                     value={boothUrl}
+                    onChange={(e) => setBoothUrl(e.target.value)}
                     aria-label="Tautan kamera photobooth"
-                    className="min-h-[42px] flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-xs text-zinc-600 focus:outline-none"
+                    className="min-h-[42px] flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-xs text-zinc-700 focus:border-zinc-900 focus:bg-white focus:outline-none"
                   />
                   <button
                     type="button"

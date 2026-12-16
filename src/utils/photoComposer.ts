@@ -9,6 +9,8 @@ import {
   drawFloralCornerOnCanvas,
   drawFloralDividerOnCanvas,
 } from '../components/FloralOrnaments';
+import watercolorGardenUrl from '../assets/watercolor-garden.jpeg';
+import mirrorFrameUrl from '../assets/mirror-frame.jpeg';
 
 export interface FilterPreset {
   id: PhotoFilterId;
@@ -26,11 +28,9 @@ export const PHOTO_FILTERS: FilterPreset[] = [
   { id: 'vivid', label: 'Vivid', cssFilter: 'saturate(1.36) contrast(1.12) brightness(1.02)' },
 ];
 
-export const WATERCOLOR_THEME_BG_URL =
-  '/assets/aistudio/WhatsApp_Image_2026-12-16_at_15.35.46_0c6c9a29.jpeg';
+export const WATERCOLOR_THEME_BG_URL = watercolorGardenUrl;
 
-export const MIRROR_FRAME_BG_URL =
-  '/assets/aistudio/WhatsApp_Image_2026-12-16_at_15.27.09__2__29843dad.jpeg';
+export const MIRROR_FRAME_BG_URL = mirrorFrameUrl;
 
 export interface FrameTheme {
   id: FrameThemeId;

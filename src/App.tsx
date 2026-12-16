@@ -36,6 +36,59 @@ const INITIAL_ADJUSTMENT: PhotoAdjustment = {
   offsetY: 0,
 };
 
+const LS_CONFIG_KEY = 'tj_wedding_config_v1';
+const LS_SUBMISSIONS_KEY = 'tj_wedding_submissions_v1';
+
+function isJsonResponse(res: Response): boolean {
+  const ct = res.headers.get('content-type') || '';
+  return ct.toLowerCase().includes('application/json');
+}
+
+function readLocalConfig(): EventConfig {
+  try {
+    const raw = window.localStorage.getItem(LS_CONFIG_KEY);
+    if (!raw) return DEFAULT_CONFIG;
+    return { ...DEFAULT_CONFIG, ...(JSON.parse(raw) as Partial<EventConfig>) };
+  } catch {
+    return DEFAULT_CONFIG;
+  }
+}
+
+function writeLocalConfig(cfg: EventConfig) {
+  try {
+    window.localStorage.setItem(LS_CONFIG_KEY, JSON.stringify(cfg));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function readLocalSubmissions(): GuestSubmission[] {
+  try {
+    const raw = window.localStorage.getItem(LS_SUBMISSIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as GuestSubmission[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalSubmissions(items: GuestSubmission[]) {
+  try {
+    window.localStorage.setItem(LS_SUBMISSIONS_KEY, JSON.stringify(items));
+  } catch {
+    // If quota exceeded due to large base64 photos, keep most recent items
+    try {
+      window.localStorage.setItem(
+        LS_SUBMISSIONS_KEY,
+        JSON.stringify(items.slice(0, 5))
+      );
+    } catch {
+      // ignore if still full
+    }
+  }
+}
+
 export default function App() {
   const [config, setConfig] = useState<EventConfig>(DEFAULT_CONFIG);
   const [submissions, setSubmissions] = useState<GuestSubmission[]>([]);
@@ -59,35 +112,63 @@ export default function App() {
         fetch('/api/config'),
         fetch('/api/submissions'),
       ]);
-      if (cfgRes.ok) {
+      if (cfgRes.ok && isJsonResponse(cfgRes)) {
         const cfgJson = (await cfgRes.json()) as { config?: EventConfig };
         if (cfgJson.config) setConfig(cfgJson.config);
+      } else {
+        setConfig(readLocalConfig());
       }
-      if (subRes.ok) {
+      if (subRes.ok && isJsonResponse(subRes)) {
         const subJson = (await subRes.json()) as { submissions?: GuestSubmission[] };
         if (Array.isArray(subJson.submissions)) setSubmissions(subJson.submissions);
+      } else {
+        setSubmissions(readLocalSubmissions());
       }
     } catch {
-      // keep fallback state if offline
+      setConfig(readLocalConfig());
+      setSubmissions(readLocalSubmissions());
     }
   }, []);
 
   useEffect(() => {
     void loadInitialData();
 
-    const params = new URLSearchParams(window.location.search);
-    const view = params.get('view');
-    const hostParam = params.get('host');
-    if (view === 'studio') {
-      setIsHostMode(true);
-      setSection('qr-studio');
-    } else if (view === 'gallery') {
+    const resolveRoute = () => {
+      const params = new URLSearchParams(window.location.search);
+      const view = params.get('view');
+      const hostParam = params.get('host');
+
+      const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+      let relPath = window.location.pathname;
+      if (base && relPath.startsWith(base)) {
+        relPath = relPath.slice(base.length);
+      }
+      const cleanPath = relPath.replace(/^\/+|\/+$/g, '').toLowerCase();
+      const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+
       if (hostParam === '1') setIsHostMode(true);
-      setSection('gallery');
-    } else {
-      if (hostParam === '1') setIsHostMode(true);
-      setSection('photobooth');
-    }
+
+      if (view === 'studio' || cleanPath === 'studio' || hash === 'studio') {
+        setIsHostMode(true);
+        setSection('qr-studio');
+      } else if (
+        view === 'gallery' ||
+        cleanPath === 'gallery' ||
+        hash === 'gallery'
+      ) {
+        setSection('gallery');
+      } else {
+        setSection('photobooth');
+      }
+    };
+
+    resolveRoute();
+    window.addEventListener('popstate', resolveRoute);
+    window.addEventListener('hashchange', resolveRoute);
+    return () => {
+      window.removeEventListener('popstate', resolveRoute);
+      window.removeEventListener('hashchange', resolveRoute);
+    };
   }, [loadInitialData]);
 
   const resetPhotoboothSession = (nextStep: PhotoboothStep) => {
@@ -116,24 +197,53 @@ export default function App() {
   const handleUpdateConfig = async (
     patch: Partial<EventConfig> & { coverPhotoDataUrl?: string | null }
   ) => {
-    const res = await fetch('/api/config', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    });
-    if (res.ok) {
-      const data = (await res.json()) as { config: EventConfig };
-      setConfig(data.config);
+    try {
+      const res = await fetch('/api/config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      if (res.ok && isJsonResponse(res)) {
+        const data = (await res.json()) as { config: EventConfig };
+        setConfig(data.config);
+        return;
+      }
+    } catch {
+      // fallback to localStorage on static hosting
     }
+
+    const { coverPhotoDataUrl, ...rest } = patch;
+    setConfig((prev) => {
+      const next: EventConfig = {
+        ...prev,
+        ...rest,
+        ...(coverPhotoDataUrl !== undefined
+          ? { coverPhotoUrl: coverPhotoDataUrl }
+          : {}),
+      };
+      writeLocalConfig(next);
+      return next;
+    });
   };
 
   const handleDeleteSubmission = async (id: string) => {
-    const res = await fetch(`/api/submissions/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    });
-    if (res.ok) {
-      setSubmissions((prev) => prev.filter((item) => item.id !== id));
+    try {
+      const res = await fetch(`/api/submissions/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok && isJsonResponse(res)) {
+        setSubmissions((prev) => prev.filter((item) => item.id !== id));
+        return;
+      }
+    } catch {
+      // fallback to localStorage on static hosting
     }
+
+    setSubmissions((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      writeLocalSubmissions(next);
+      return next;
+    });
   };
 
   const handleSubmitGuestEntry = async (guestName: string, wish: string) => {
@@ -159,29 +269,63 @@ export default function App() {
       guestName,
     });
 
-    const res = await fetch('/api/submissions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        guestName,
-        wish,
-        framedImageDataUrl: personalizedFramedDataUrl,
-        filterId: adjustment.filterId,
-        frameThemeId: effectiveThemeId,
-        layoutMode,
-        voiceNoteDataUrl,
-        voiceDurationSec,
-      }),
-    });
+    try {
+      const res = await fetch('/api/submissions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          guestName,
+          wish,
+          framedImageDataUrl: personalizedFramedDataUrl,
+          filterId: adjustment.filterId,
+          frameThemeId: effectiveThemeId,
+          layoutMode,
+          voiceNoteDataUrl,
+          voiceDurationSec,
+        }),
+      });
 
-    if (!res.ok) {
-      const errJson = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(errJson.error || 'Gagal mengirimkan data.');
+      if (res.ok && isJsonResponse(res)) {
+        const data = (await res.json()) as { submission: GuestSubmission };
+        setSubmissions((prev) => [data.submission, ...prev]);
+        setLatestSubmission(data.submission);
+        setStep('thankyou');
+        return;
+      }
+
+      if (res.status === 400 && isJsonResponse(res)) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error || 'Gagal mengirimkan data.');
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message === 'Nama Anda wajib diisi.') {
+        throw err;
+      }
+      // Static host fallback below when /api/submissions is unavailable
     }
 
-    const data = (await res.json()) as { submission: GuestSubmission };
-    setSubmissions((prev) => [data.submission, ...prev]);
-    setLatestSubmission(data.submission);
+    const localSubmission: GuestSubmission = {
+      id:
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      guestName: guestName.trim().slice(0, 80),
+      wish: wish.trim().slice(0, 500),
+      framedImageUrl: personalizedFramedDataUrl,
+      filterId: adjustment.filterId,
+      frameThemeId: effectiveThemeId,
+      layoutMode,
+      voiceNoteUrl: voiceNoteDataUrl,
+      voiceDurationSec,
+      createdAt: new Date().toISOString(),
+    };
+
+    setSubmissions((prev) => {
+      const next = [localSubmission, ...prev];
+      writeLocalSubmissions(next);
+      return next;
+    });
+    setLatestSubmission(localSubmission);
     setStep('thankyou');
   };
 
