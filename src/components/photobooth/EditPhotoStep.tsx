@@ -5,6 +5,7 @@ import {
   MicOff,
   Move,
   RotateCcw,
+  Sparkles,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -16,13 +17,15 @@ import type {
 } from '../../types';
 import {
   composeFramedPhotoDataUrl,
+  formatCompactDateCode,
   getAvailableFramesForLayout,
   getFilterCss,
   getFrameTheme,
   getOrnateColors,
-  HAPPY_WEDDING_BOTTOM_URL,
-  HAPPY_WEDDING_FULL_URL,
   HAPPY_WEDDING_MINI_BOXES,
+  HAPPY_WEDDING_PANEL_HEIGHT,
+  HAPPY_WEDDING_PANEL_URL,
+  HAPPY_WEDDING_PAPER_OFFSET,
   PHOTO_FILTERS,
   WATERCOLOR_THEME_BG_URL,
 } from '../../utils/photoComposer';
@@ -240,6 +243,7 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
     );
   };
 
+  const dateCode = formatCompactDateCode(config.eventDate);
   const ornateColors = getOrnateColors(activeTheme);
 
   return (
@@ -270,52 +274,66 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
               /* MODE A: 4:5 · 1 Foto */
               activeTheme.isHappyWedding ? (
                 <div className="relative aspect-[4/5] w-[240px] overflow-hidden rounded-xl bg-[#141212] shadow-xl sm:w-[270px]">
-                  {/* Full scenic background (misty garden arch, hydrangeas, 261226, TAZKIAH & JUNDI + Happy Wedding paper) */}
-                  <img
-                    src={HAPPY_WEDDING_FULL_URL}
-                    alt=""
-                    aria-hidden="true"
-                    draggable={false}
-                    className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover"
-                  />
-
-                  {/* Centered Guest Photo in the middle of the scenic canvas */}
+                  {/* Large Top Photo Region (823 / 1350 = 60.963%) */}
                   <div
                     onPointerDown={(e) => handlePointerDown(0, e)}
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerUp}
                     onPointerCancel={handlePointerUp}
-                    className="absolute cursor-grab overflow-hidden rounded-[5px] bg-[#F3EFE6] p-[2.5px] shadow-[0_6px_16px_rgba(0,0,0,0.48)] active:cursor-grabbing touch-none"
+                    className="relative w-full cursor-grab overflow-hidden active:cursor-grabbing touch-none"
                     style={{
-                      left: `${(330 / 1080) * 100}%`,
-                      top: `${(178 / 1350) * 100}%`,
-                      width: `${(420 / 1080) * 100}%`,
-                      height: `${(472 / 1350) * 100}%`,
+                      height: `${((1350 - HAPPY_WEDDING_PANEL_HEIGHT + HAPPY_WEDDING_PAPER_OFFSET) / 1350) * 100}%`,
                     }}
                   >
-                    <div className="h-full w-full overflow-hidden rounded-[3px]">
-                      <img
-                        src={safePhotos[0]}
-                        alt="Pratinjau foto photobooth"
-                        draggable={false}
-                        className="h-full w-full select-none object-cover transition-[filter] duration-150"
-                        style={{
-                          filter: activeFilterCss,
-                          transform: `scale(${activeSlotTransform.zoom}) translate(${activeSlotTransform.offsetX * 22}%, ${activeSlotTransform.offsetY * 22}%)`,
-                        }}
-                      />
-                    </div>
+                    <img
+                      src={safePhotos[0]}
+                      alt="Pratinjau foto photobooth"
+                      draggable={false}
+                      className="h-full w-full select-none object-cover transition-[filter] duration-150"
+                      style={{
+                        filter: activeFilterCss,
+                        transform: `scale(${activeSlotTransform.zoom}) translate(${activeSlotTransform.offsetX * 22}%, ${activeSlotTransform.offsetY * 22}%)`,
+                      }}
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/45 to-transparent"
+                    />
+                    <Sparkles
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-4 top-6 h-3 w-3 text-white/85"
+                    />
+                    <Sparkles
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-5 top-5 h-2.5 w-2.5 text-white/85"
+                    />
+                    <span className="pointer-events-none absolute left-2.5 top-2 text-[7px] font-bold tracking-wider text-white drop-shadow">
+                      {dateCode}
+                    </span>
+                    <span className="pointer-events-none absolute bottom-2 right-2.5 text-[7px] font-bold tracking-wider text-white uppercase drop-shadow">
+                      {config.coupleNames}
+                    </span>
                   </div>
 
-                  {/* 4 Mini Cutout Photo Squares in Happy Wedding paper */}
+                  {/* Compact Lower Happy Wedding Panel */}
+                  <img
+                    src={HAPPY_WEDDING_PANEL_URL}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                    className="pointer-events-none absolute inset-x-0 bottom-0 z-10 w-full select-none"
+                    style={{ height: `${(HAPPY_WEDDING_PANEL_HEIGHT / 1350) * 100}%` }}
+                  />
+
+                  {/* 4 Mini Cutout Photo Squares */}
                   {HAPPY_WEDDING_MINI_BOXES.map((box, idx) => (
                     <div
                       key={idx}
                       aria-hidden="true"
-                      className="pointer-events-none absolute overflow-hidden"
+                      className="pointer-events-none absolute z-20 overflow-hidden"
                       style={{
                         left: `${(box.x / 1080) * 100}%`,
-                        top: `${(box.y / 1350) * 100}%`,
+                        top: `${((1350 - HAPPY_WEDDING_PANEL_HEIGHT + box.y) / 1350) * 100}%`,
                         width: `${(box.w / 1080) * 100}%`,
                         height: `${(box.h / 1350) * 100}%`,
                       }}
@@ -520,85 +538,36 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
             ) : /* MODE B: 9:16 Story · Grid 4 Foto */
             activeTheme.isHappyWedding ? (
               <div className="relative aspect-[9/16] w-[212px] overflow-hidden rounded-xl bg-[#141212] shadow-xl sm:w-[234px]">
-                {/* Top Scenery from IMG-20261216-WA0043 (top 35.99% = 691 / 1920) */}
+                {/* Large Top 2x2 Grid Region (1393 / 1920 = 72.55%) */}
                 <div
-                  className="pointer-events-none absolute inset-x-0 top-0 overflow-hidden"
-                  style={{ height: '35.99%' }}
-                >
-                  <img
-                    src={HAPPY_WEDDING_FULL_URL}
-                    alt=""
-                    aria-hidden="true"
-                    draggable={false}
-                    className="w-full select-none object-cover object-top"
-                    style={{ height: '195.34%' }}
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-x-0 bottom-0 h-[32%]"
-                    style={{
-                      background:
-                        'linear-gradient(180deg, rgba(20,18,18,0) 0%, rgba(20,18,18,0.78) 65%, rgba(20,18,18,1) 100%)',
-                    }}
-                  />
-                </div>
-
-                {/* Middle 2x2 Grid of 4 Guest Photos centered at 29.58%..63.33% */}
-                <div
-                  className="absolute z-10 grid grid-cols-2 grid-rows-2 gap-1.5"
+                  className="relative flex w-full flex-col justify-between px-1.5 pt-4 pb-4"
                   style={{
-                    left: `${(86 / 1080) * 100}%`,
-                    top: `${(568 / 1920) * 100}%`,
-                    width: `${(908 / 1080) * 100}%`,
-                    height: `${(648 / 1920) * 100}%`,
+                    height: `${((1920 - HAPPY_WEDDING_PANEL_HEIGHT + HAPPY_WEDDING_PAPER_OFFSET) / 1920) * 100}%`,
                   }}
                 >
-                  {[0, 1, 2, 3].map((slotIdx) => {
-                    const t = getSlotTransform(slotIdx);
-                    const isSelected = activeSlotIndex === slotIdx;
-                    return (
-                      <div
-                        key={slotIdx}
-                        onPointerDown={(e) => handlePointerDown(slotIdx, e)}
-                        onPointerMove={handlePointerMove}
-                        onPointerUp={handlePointerUp}
-                        onPointerCancel={handlePointerUp}
-                        className={`relative h-full w-full cursor-grab overflow-hidden rounded-[4px] bg-[#F3EFE6] p-[1.5px] shadow-md active:cursor-grabbing touch-none ${
-                          isSelected ? 'ring-2 ring-[#D91B3A] ring-offset-1 ring-offset-[#141212]' : ''
-                        }`}
-                      >
-                        <div className="h-full w-full overflow-hidden rounded-[3px]">
-                          <img
-                            src={safePhotos[slotIdx]}
-                            alt={`Foto ${slotIdx + 1}`}
-                            draggable={false}
-                            className="h-full w-full select-none object-cover transition-[filter] duration-150"
-                            style={{
-                              filter: activeFilterCss,
-                              transform: `scale(${t.zoom}) translate(${t.offsetX * 22}%, ${t.offsetY * 22}%)`,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+                  <span className="pointer-events-none absolute left-2 top-1.5 text-[6px] font-bold tracking-wider text-white">
+                    {dateCode}
+                  </span>
+
+                  <div className="grid h-full w-full grid-cols-2 grid-rows-2 gap-1">
+                    {[0, 1, 2, 3].map((slotIdx) =>
+                      renderGridCell(slotIdx, 'happy-wedding')
+                    )}
+                  </div>
+
+                  <span className="pointer-events-none absolute bottom-1.5 right-2 text-[6px] font-bold tracking-wider text-white uppercase">
+                    {config.coupleNames}
+                  </span>
                 </div>
 
-                <span
-                  className="pointer-events-none absolute right-2.5 z-10 text-[5.5px] font-bold tracking-wider text-white uppercase"
-                  style={{ top: `${(1234 / 1920) * 100}%` }}
-                >
-                  {config.coupleNames}
-                </span>
-
-                {/* Bottom Happy Wedding Textured Panel */}
+                {/* Compact Bottom Happy Wedding Panel */}
                 <img
-                  src={HAPPY_WEDDING_BOTTOM_URL}
+                  src={HAPPY_WEDDING_PANEL_URL}
                   alt=""
                   aria-hidden="true"
                   draggable={false}
                   className="pointer-events-none absolute inset-x-0 bottom-0 z-10 w-full select-none"
-                  style={{ height: '35.365%' }}
+                  style={{ height: `${(HAPPY_WEDDING_PANEL_HEIGHT / 1920) * 100}%` }}
                 />
 
                 {/* 4 Mini Cutout Photo Squares in bottom panel */}
@@ -611,7 +580,7 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                       className="pointer-events-none absolute z-20 overflow-hidden"
                       style={{
                         left: `${(box.x / 1080) * 100}%`,
-                        top: `${((box.y + 570) / 1920) * 100}%`,
+                        top: `${((1920 - HAPPY_WEDDING_PANEL_HEIGHT + box.y) / 1920) * 100}%`,
                         width: `${(box.w / 1080) * 100}%`,
                         height: `${(box.h / 1920) * 100}%`,
                       }}

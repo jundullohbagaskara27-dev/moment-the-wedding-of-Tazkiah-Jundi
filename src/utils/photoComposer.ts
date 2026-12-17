@@ -10,8 +10,7 @@ import {
   drawFloralDividerOnCanvas,
 } from '../components/FloralOrnaments';
 import watercolorGardenUrl from '../assets/watercolor-garden.jpeg';
-import happyWeddingBottomUrl from '../assets/happy-wedding-bottom.png';
-import happyWeddingFullUrl from '../assets/happy-wedding-full.jpg';
+import happyWeddingCompactUrl from '../assets/happy-wedding-compact.png';
 
 export interface FilterPreset {
   id: PhotoFilterId;
@@ -30,14 +29,16 @@ export const PHOTO_FILTERS: FilterPreset[] = [
 ];
 
 export const WATERCOLOR_THEME_BG_URL = watercolorGardenUrl;
-export const HAPPY_WEDDING_BOTTOM_URL = happyWeddingBottomUrl;
-export const HAPPY_WEDDING_FULL_URL = happyWeddingFullUrl;
+export const HAPPY_WEDDING_PANEL_URL = happyWeddingCompactUrl;
+export const HAPPY_WEDDING_PANEL_HEIGHT = 543;
+export const HAPPY_WEDDING_PAPER_OFFSET = 16;
 
+// Coordinates relative to happy-wedding-compact.png (1080 x 543)
 export const HAPPY_WEDDING_MINI_BOXES = [
-  { x: 829, y: 758, w: 55, h: 54 },
-  { x: 980, y: 1153, w: 54, h: 54 },
-  { x: 410, y: 1255, w: 54, h: 54 },
-  { x: 819, y: 1265, w: 55, h: 54 },
+  { x: 770, y: 69, w: 46, h: 45 },
+  { x: 891, y: 384, w: 45, h: 45 },
+  { x: 435, y: 466, w: 45, h: 45 },
+  { x: 762, y: 474, w: 46, h: 45 },
 ] as const;
 
 export interface FrameTheme {
@@ -495,62 +496,76 @@ export async function composeFramedPhotoDataUrl(params: {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D unavailable');
 
-    // 1. Happy Wedding Frame (Centered guest photo over misty floral arch garden + Happy Wedding paper below)
+    // 1. Happy Wedding Frame (Large top guest photo + lower compact Happy Wedding paper frame)
     if (theme.isHappyWedding) {
-      const fullBg = await loadImage(HAPPY_WEDDING_FULL_URL);
-      ctx.drawImage(fullBg, 0, 0, W, H);
+      const panelTopY = H - HAPPY_WEDDING_PANEL_HEIGHT; // 807
+      const splitY = panelTopY + HAPPY_WEDDING_PAPER_OFFSET; // 823 (61% of height for photo)
 
-      // Centered photo in the middle of the scenic garden so top arch, sky & side hydrangeas stay visible
-      const cardX = 330;
-      const cardY = 178;
-      const cardW = 420;
-      const cardH = 472;
-      const pad = 10;
-
-      ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
-      ctx.shadowBlur = 28;
-      ctx.shadowOffsetY = 10;
-      ctx.fillStyle = '#F3EFE6';
-      ctx.beginPath();
-      ctx.roundRect(cardX, cardY, cardW, cardH, 16);
-      ctx.fill();
-      ctx.restore();
+      ctx.fillStyle = '#141212';
+      ctx.fillRect(0, 0, W, splitY);
 
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(
-        cardX + pad,
-        cardY + pad,
-        cardW - pad * 2,
-        cardH - pad * 2,
-        10
-      );
+      ctx.rect(0, 0, W, splitY);
       ctx.clip();
       drawCoverFittedImage(
         ctx,
         img,
-        cardX + pad,
-        cardY + pad,
-        cardW - pad * 2,
-        cardH - pad * 2,
+        0,
+        0,
+        W,
+        splitY,
         transform,
         adjustment.filterId,
         filterCss
       );
+      const bottomShade = ctx.createLinearGradient(0, splitY - 140, 0, splitY);
+      bottomShade.addColorStop(0, 'rgba(0,0,0,0)');
+      bottomShade.addColorStop(1, 'rgba(0,0,0,0.42)');
+      ctx.fillStyle = bottomShade;
+      ctx.fillRect(0, splitY - 140, W, 140);
       ctx.restore();
+
+      // Subtle sparkle accents over upper photo
+      drawSparkleStar(ctx, 300, 96, 15, 6, true);
+      drawSparkleStar(ctx, 920, 92, 14, 6, true);
+      drawSparkleStar(ctx, 84, 156, 17, 5, false);
+      drawSparkleStar(ctx, 774, 290, 14, 6, true);
+      drawSparkleStar(ctx, 676, 540, 15, 6, true);
+      drawSparkleStar(ctx, 90, 620, 15, 6, true);
+      drawSparkleStar(ctx, 962, 600, 17, 5, false);
+
+      // Date stamp top-left + couple names bottom-right of photo region
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.55)';
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'left';
+      ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(formatCompactDateCode(eventDate), 44, 44);
+
+      ctx.textAlign = 'right';
+      ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(coupleNames.toUpperCase(), W - 44, splitY - 22);
+      ctx.restore();
+
+      // Compact lower Happy Wedding textured paper panel (anchored at bottom)
+      const bottomImg = await loadImage(HAPPY_WEDDING_PANEL_URL);
+      ctx.drawImage(bottomImg, 0, panelTopY, W, HAPPY_WEDDING_PANEL_HEIGHT);
 
       // Mini photo cutouts in the Happy Wedding paper
       for (const box of HAPPY_WEDDING_MINI_BOXES) {
+        const bx = box.x;
+        const by = panelTopY + box.y;
         ctx.save();
         ctx.beginPath();
-        ctx.rect(box.x, box.y, box.w, box.h);
+        ctx.rect(bx, by, box.w, box.h);
         ctx.clip();
         drawCoverFittedImage(
           ctx,
           img,
-          box.x,
-          box.y,
+          bx,
+          by,
           box.w,
           box.h,
           transform,
@@ -565,7 +580,7 @@ export async function composeFramedPhotoDataUrl(params: {
         ctx.textAlign = 'left';
         ctx.fillStyle = 'rgba(58, 42, 42, 0.78)';
         ctx.font = 'italic 500 22px "Playfair Display", Georgia, serif';
-        ctx.fillText(`Captured by ${guestName.trim()}`, 46, H - 26);
+        ctx.fillText(`Captured by ${guestName.trim()}`, 44, H - 24);
         ctx.restore();
       }
 
@@ -706,54 +721,26 @@ export async function composeFramedPhotoDataUrl(params: {
 
   const safeImages = [0, 1, 2, 3].map((idx) => loadedImages[idx % loadedImages.length]);
 
-  // 1. Happy Wedding Frame for 9:16 Grid 4 Foto
-  // Top: Misty garden arch & purple hydrangeas | Middle: 2x2 Grid 4 Fotos | Bottom: Happy Wedding paper
+  // 1. Happy Wedding Frame for 9:16 Grid 4 Foto (Large top 2x2 grid + compact lower Happy Wedding frame)
   if (theme.isHappyWedding) {
-    const fullBg = await loadImage(HAPPY_WEDDING_FULL_URL);
+    const panelTopY = H - HAPPY_WEDDING_PANEL_HEIGHT; // 1377
+    const splitY = panelTopY + HAPPY_WEDDING_PAPER_OFFSET; // 1393 (72.6% for 4 photos)
 
     ctx.fillStyle = '#141212';
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, W, splitY);
 
-    // Draw top scenic half of IMG-20261216-WA0043 unobstructed at top
-    ctx.drawImage(fullBg, 0, 0, 1080, 691, 0, 0, 1080, 691);
-
-    // Soft transition into dark forest-charcoal behind the middle 2x2 grid
-    const bridge = ctx.createLinearGradient(0, 490, 0, 691);
-    bridge.addColorStop(0, 'rgba(20, 18, 18, 0)');
-    bridge.addColorStop(0.6, 'rgba(20, 18, 18, 0.72)');
-    bridge.addColorStop(1, 'rgba(20, 18, 18, 1)');
-    ctx.fillStyle = bridge;
-    ctx.fillRect(0, 490, W, 205);
-
-    // Subtle sparkles flanking middle band
-    drawSparkleStar(ctx, 50, 740, 12, 6, true);
-    drawSparkleStar(ctx, W - 50, 820, 14, 5, false);
-    drawSparkleStar(ctx, 48, 1110, 14, 5, false);
-    drawSparkleStar(ctx, W - 52, 1150, 12, 6, true);
-
-    // 2x2 Photo Grid cleanly centered in the MIDDLE (y=568..1220)
-    const gridLeft = 86;
-    const gridTop = 568;
-    const gridW = W - gridLeft * 2; // 908
-    const gridH = 648;
-    const gap = 18;
-    const cellW = (gridW - gap) / 2;
-    const cellH = (gridH - gap) / 2;
+    const gridPadX = 24;
+    const gridTop = 66;
+    const gridBottom = splitY - 54;
+    const gap = 16;
+    const cellW = (W - gridPadX * 2 - gap) / 2;
+    const cellH = (gridBottom - gridTop - gap) / 2;
 
     for (let i = 0; i < 4; i++) {
       const col = i % 2;
       const row = Math.floor(i / 2);
-      const cellX = gridLeft + col * (cellW + gap);
+      const cellX = gridPadX + col * (cellW + gap);
       const cellY = gridTop + row * (cellH + gap);
-
-      ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-      ctx.shadowBlur = 18;
-      ctx.fillStyle = '#F3EFE6';
-      ctx.beginPath();
-      ctx.roundRect(cellX - 5, cellY - 5, cellW + 10, cellH + 10, 14);
-      ctx.fill();
-      ctx.restore();
 
       ctx.save();
       ctx.beginPath();
@@ -773,30 +760,42 @@ export async function composeFramedPhotoDataUrl(params: {
       ctx.restore();
     }
 
-    // Couple names right above the textured paper divider
+    // Sparkle accents over grid
+    drawSparkleStar(ctx, 320, 112, 14, 6, true);
+    drawSparkleStar(ctx, 940, 124, 13, 6, true);
+    drawSparkleStar(ctx, 90, 680, 16, 5, false);
+    drawSparkleStar(ctx, 540, 700, 15, 6, true);
+    drawSparkleStar(ctx, 980, 740, 14, 6, true);
+    drawSparkleStar(ctx, 180, 1250, 14, 6, true);
+
+    // Date stamp top-left + couple names bottom-right above paper edge
     ctx.save();
     ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'left';
+    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(formatCompactDateCode(eventDate), 34, 44);
+
     ctx.textAlign = 'right';
     ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(coupleNames.toUpperCase(), W - 46, 1248);
+    ctx.fillText(coupleNames.toUpperCase(), W - 34, splitY - 18);
     ctx.restore();
 
-    // Bottom Happy Wedding textured paper panel
-    const bottomImg = await loadImage(HAPPY_WEDDING_BOTTOM_URL);
-    const bottomOffset = H - 1350; // 570
-    ctx.drawImage(bottomImg, 0, 671 + bottomOffset, 1080, 679);
+    // Compact bottom Happy Wedding textured paper panel
+    const bottomImg = await loadImage(HAPPY_WEDDING_PANEL_URL);
+    ctx.drawImage(bottomImg, 0, panelTopY, W, HAPPY_WEDDING_PANEL_HEIGHT);
 
     HAPPY_WEDDING_MINI_BOXES.forEach((box, idx) => {
-      const targetY = box.y + bottomOffset;
+      const bx = box.x;
+      const by = panelTopY + box.y;
       ctx.save();
       ctx.beginPath();
-      ctx.rect(box.x, targetY, box.w, box.h);
+      ctx.rect(bx, by, box.w, box.h);
       ctx.clip();
       drawCoverFittedImage(
         ctx,
         safeImages[idx],
-        box.x,
-        targetY,
+        bx,
+        by,
         box.w,
         box.h,
         getSlotTransform(idx),
@@ -811,7 +810,7 @@ export async function composeFramedPhotoDataUrl(params: {
       ctx.textAlign = 'left';
       ctx.fillStyle = 'rgba(58, 42, 42, 0.78)';
       ctx.font = 'italic 500 22px "Playfair Display", Georgia, serif';
-      ctx.fillText(`Captured by ${guestName.trim()}`, 46, H - 26);
+      ctx.fillText(`Captured by ${guestName.trim()}`, 44, H - 24);
       ctx.restore();
     }
 
