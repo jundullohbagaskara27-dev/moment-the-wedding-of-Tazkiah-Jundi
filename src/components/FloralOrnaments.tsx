@@ -6,6 +6,7 @@ interface FloralCornerOrnamentProps {
   leafColor?: string;
   accentColor?: string;
   sizeClass?: string;
+  edgeClass?: string;
 }
 
 export const FloralCornerOrnament: React.FC<FloralCornerOrnamentProps> = ({
@@ -14,6 +15,7 @@ export const FloralCornerOrnament: React.FC<FloralCornerOrnamentProps> = ({
   leafColor = '#8BA58E',
   accentColor = '#E2C384',
   sizeClass = 'h-16 w-16 sm:h-20 sm:w-20',
+  edgeClass,
 }) => {
   const transformClass =
     position === 'top-left'
@@ -25,13 +27,14 @@ export const FloralCornerOrnament: React.FC<FloralCornerOrnamentProps> = ({
       : 'scale-[-1]';
 
   const posClass =
-    position === 'top-left'
+    edgeClass ??
+    (position === 'top-left'
       ? 'left-2 top-2'
       : position === 'top-right'
       ? 'right-2 top-2'
       : position === 'bottom-left'
       ? 'left-2 bottom-2'
-      : 'right-2 bottom-2';
+      : 'right-2 bottom-2');
 
   return (
     <svg
