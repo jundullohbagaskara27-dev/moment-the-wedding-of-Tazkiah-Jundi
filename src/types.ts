@@ -28,7 +28,11 @@ export type FrameThemeId =
   | 'floral'
   | 'emerald'
   | 'maroon'
+  | 'pink-nude'
+  | 'navy'
+  | 'sage'
   | 'ivory'
+  | 'hitam'
   | 'mirror';
 
 export interface EventConfig {

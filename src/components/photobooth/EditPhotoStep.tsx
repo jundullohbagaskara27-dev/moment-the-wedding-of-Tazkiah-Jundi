@@ -5,7 +5,6 @@ import {
   MicOff,
   Move,
   RotateCcw,
-  Sparkles,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -17,11 +16,12 @@ import type {
 } from '../../types';
 import {
   composeFramedPhotoDataUrl,
-  formatCompactDateCode,
   getAvailableFramesForLayout,
   getFilterCss,
   getFrameTheme,
+  getOrnateColors,
   HAPPY_WEDDING_BOTTOM_URL,
+  HAPPY_WEDDING_FULL_URL,
   HAPPY_WEDDING_MINI_BOXES,
   PHOTO_FILTERS,
   WATERCOLOR_THEME_BG_URL,
@@ -240,7 +240,7 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
     );
   };
 
-  const dateCode = formatCompactDateCode(config.eventDate);
+  const ornateColors = getOrnateColors(activeTheme);
 
   return (
     <div className="relative flex min-h-[100dvh] flex-col bg-[#FAF5ED] text-[#253326]">
@@ -270,56 +270,44 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
               /* MODE A: 4:5 · 1 Foto */
               activeTheme.isHappyWedding ? (
                 <div className="relative aspect-[4/5] w-[240px] overflow-hidden rounded-xl bg-[#141212] shadow-xl sm:w-[270px]">
-                  {/* Top Photo Region (51.185% height = 691 / 1350) */}
+                  {/* Full scenic background (misty garden arch, hydrangeas, 261226, TAZKIAH & JUNDI + Happy Wedding paper) */}
+                  <img
+                    src={HAPPY_WEDDING_FULL_URL}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                    className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover"
+                  />
+
+                  {/* Centered Guest Photo in the middle of the scenic canvas */}
                   <div
                     onPointerDown={(e) => handlePointerDown(0, e)}
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerUp}
                     onPointerCancel={handlePointerUp}
-                    className="relative w-full cursor-grab overflow-hidden active:cursor-grabbing touch-none"
-                    style={{ height: '51.185%' }}
+                    className="absolute cursor-grab overflow-hidden rounded-[5px] bg-[#F3EFE6] p-[2.5px] shadow-[0_6px_16px_rgba(0,0,0,0.48)] active:cursor-grabbing touch-none"
+                    style={{
+                      left: `${(330 / 1080) * 100}%`,
+                      top: `${(178 / 1350) * 100}%`,
+                      width: `${(420 / 1080) * 100}%`,
+                      height: `${(472 / 1350) * 100}%`,
+                    }}
                   >
-                    <img
-                      src={safePhotos[0]}
-                      alt="Pratinjau foto photobooth"
-                      draggable={false}
-                      className="h-full w-full select-none object-cover transition-[filter] duration-150"
-                      style={{
-                        filter: activeFilterCss,
-                        transform: `scale(${activeSlotTransform.zoom}) translate(${activeSlotTransform.offsetX * 22}%, ${activeSlotTransform.offsetY * 22}%)`,
-                      }}
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/45 to-transparent"
-                    />
-                    <Sparkles
-                      aria-hidden="true"
-                      className="pointer-events-none absolute left-4 top-6 h-3 w-3 text-white/85"
-                    />
-                    <Sparkles
-                      aria-hidden="true"
-                      className="pointer-events-none absolute right-5 top-5 h-2.5 w-2.5 text-white/85"
-                    />
-                    <span className="pointer-events-none absolute left-2.5 top-2 text-[7px] font-bold tracking-wider text-white drop-shadow">
-                      {dateCode}
-                    </span>
-                    <span className="pointer-events-none absolute bottom-2 right-2.5 text-[7px] font-bold tracking-wider text-white uppercase drop-shadow">
-                      {config.coupleNames}
-                    </span>
+                    <div className="h-full w-full overflow-hidden rounded-[3px]">
+                      <img
+                        src={safePhotos[0]}
+                        alt="Pratinjau foto photobooth"
+                        draggable={false}
+                        className="h-full w-full select-none object-cover transition-[filter] duration-150"
+                        style={{
+                          filter: activeFilterCss,
+                          transform: `scale(${activeSlotTransform.zoom}) translate(${activeSlotTransform.offsetX * 22}%, ${activeSlotTransform.offsetY * 22}%)`,
+                        }}
+                      />
+                    </div>
                   </div>
 
-                  {/* Lower Happy Wedding Panel (covers y=671..1350 preserving H arch) */}
-                  <img
-                    src={HAPPY_WEDDING_BOTTOM_URL}
-                    alt=""
-                    aria-hidden="true"
-                    draggable={false}
-                    className="pointer-events-none absolute inset-x-0 bottom-0 w-full select-none"
-                    style={{ top: '49.704%', height: '50.296%' }}
-                  />
-
-                  {/* 4 Mini Cutout Photo Squares in bottom panel */}
+                  {/* 4 Mini Cutout Photo Squares in Happy Wedding paper */}
                   {HAPPY_WEDDING_MINI_BOXES.map((box, idx) => (
                     <div
                       key={idx}
@@ -366,10 +354,9 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                 </div>
               ) : (
                 <div
-                  className="relative flex aspect-[4/5] w-[240px] flex-col justify-between overflow-hidden rounded-xl p-3.5 shadow-xl transition-colors duration-200 sm:w-[270px]"
+                  className="relative aspect-[4/5] w-[240px] overflow-hidden rounded-xl shadow-xl transition-colors duration-200 sm:w-[270px]"
                   style={{
                     background: `linear-gradient(155deg, ${activeTheme.bgPrimary}, ${activeTheme.bgSecondary})`,
-                    border: `1.5px solid ${activeTheme.accentGold}66`,
                   }}
                 >
                   {activeTheme.hasWatercolorBg && (
@@ -378,66 +365,89 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                         src={WATERCOLOR_THEME_BG_URL}
                         alt=""
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
                       />
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-[24%]"
                         style={{
                           background:
-                            'linear-gradient(180deg, rgba(250,245,237,0.3) 0%, rgba(250,245,237,0.74) 15%, rgba(250,245,237,0.35) 84%, rgba(250,245,237,0.78) 100%)',
+                            'radial-gradient(ellipse 80% 78% at 50% 56%, rgba(252,248,241,0.78) 0%, rgba(252,248,241,0.34) 65%, rgba(252,248,241,0) 100%)',
+                        }}
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-[24%]"
+                        style={{
+                          background:
+                            'radial-gradient(ellipse 72% 70% at 50% 48%, rgba(252,248,241,0.84) 0%, rgba(252,248,241,0.46) 62%, rgba(252,248,241,0) 100%)',
                         }}
                       />
                     </>
                   )}
 
+                  {/* Double editorial hairline border */}
                   <div
-                    className="pointer-events-none absolute inset-2 z-10 rounded-lg"
-                    style={{ border: `1px solid ${activeTheme.accentGold}55` }}
+                    className="pointer-events-none absolute z-10 rounded-[2px]"
+                    style={{
+                      inset: '3.33% 3.33%',
+                      border: `1px solid ${activeTheme.accentGold}85`,
+                    }}
+                  />
+                  <div
+                    className="pointer-events-none absolute z-10 rounded-[1px]"
+                    style={{
+                      inset: '4.81% 4.81%',
+                      border: `0.75px solid ${activeTheme.accentGold}47`,
+                    }}
                   />
 
                   {!activeTheme.hasWatercolorBg && (
                     <>
                       <FloralCornerOrnament
                         position="top-left"
-                        sizeClass="h-11 w-11"
-                        petalColor={activeTheme.id === 'ivory' ? '#DFA6AE' : '#F3C7CD'}
-                        leafColor={activeTheme.id === 'ivory' ? '#6D856F' : '#8BA88E'}
+                        sizeClass="h-10 w-10"
+                        petalColor={ornateColors.petal}
+                        leafColor={ornateColors.leaf}
                         accentColor={activeTheme.accentGold}
                       />
                       <FloralCornerOrnament
                         position="top-right"
-                        sizeClass="h-11 w-11"
-                        petalColor={activeTheme.id === 'ivory' ? '#DFA6AE' : '#F3C7CD'}
-                        leafColor={activeTheme.id === 'ivory' ? '#6D856F' : '#8BA88E'}
+                        sizeClass="h-10 w-10"
+                        petalColor={ornateColors.petal}
+                        leafColor={ornateColors.leaf}
                         accentColor={activeTheme.accentGold}
                       />
                       <FloralCornerOrnament
                         position="bottom-left"
-                        sizeClass="h-11 w-11"
-                        petalColor={activeTheme.id === 'ivory' ? '#DFA6AE' : '#F3C7CD'}
-                        leafColor={activeTheme.id === 'ivory' ? '#6D856F' : '#8BA88E'}
+                        sizeClass="h-10 w-10"
+                        petalColor={ornateColors.petal}
+                        leafColor={ornateColors.leaf}
                         accentColor={activeTheme.accentGold}
                       />
                       <FloralCornerOrnament
                         position="bottom-right"
-                        sizeClass="h-11 w-11"
-                        petalColor={activeTheme.id === 'ivory' ? '#DFA6AE' : '#F3C7CD'}
-                        leafColor={activeTheme.id === 'ivory' ? '#6D856F' : '#8BA88E'}
+                        sizeClass="h-10 w-10"
+                        petalColor={ornateColors.petal}
+                        leafColor={ornateColors.leaf}
                         accentColor={activeTheme.accentGold}
                       />
                     </>
                   )}
 
-                  <div className="relative z-10 pt-1 text-center">
+                  {/* Header Typography — aligned with canvas (y=110, 174, 210 / 1350) */}
+                  <div
+                    className="pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center px-6 text-center"
+                    style={{ top: '6.2%' }}
+                  >
                     <p
-                      className="text-[8px] font-semibold tracking-[0.22em] uppercase"
+                      className="text-[5.5px] font-semibold tracking-[0.28em] uppercase sm:text-[6.2px]"
                       style={{ color: activeTheme.textMuted }}
                     >
                       The Wedding of
                     </p>
                     <h2
-                      className="mt-0.5 font-editorial text-lg font-semibold leading-tight"
+                      className="mt-0.5 max-w-full truncate font-editorial text-[14px] font-semibold leading-tight sm:text-[15.5px]"
                       style={{
                         color: activeTheme.hasWatercolorBg
                           ? activeTheme.textPrimary
@@ -446,22 +456,31 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                     >
                       {config.coupleNames}
                     </h2>
-                    <div className="scale-75 origin-top">
-                      <FloralDividerOrnament
-                        petalColor={activeTheme.id === 'ivory' ? '#DFA6AE' : '#F3C7CD'}
-                        leafColor={activeTheme.id === 'ivory' ? '#6D856F' : '#8BA88E'}
-                        accentColor={activeTheme.accentGold}
-                      />
+                    <div className="mt-0.5 flex h-3 w-full items-center justify-center">
+                      <div className="scale-[0.55]">
+                        <FloralDividerOrnament
+                          petalColor={ornateColors.petal}
+                          leafColor={ornateColors.leaf}
+                          accentColor={activeTheme.accentGold}
+                        />
+                      </div>
                     </div>
                   </div>
 
+                  {/* Photo Window — exact proportion matching canvas export */}
                   <div
                     onPointerDown={(e) => handlePointerDown(0, e)}
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerUp}
                     onPointerCancel={handlePointerUp}
-                    className="relative z-10 my-2 flex-1 w-full cursor-grab overflow-hidden rounded-lg active:cursor-grabbing touch-none"
-                    style={{ border: `1.5px solid ${activeTheme.accentGold}` }}
+                    className="absolute z-10 cursor-grab overflow-hidden rounded-[7px] active:cursor-grabbing touch-none"
+                    style={{
+                      left: activeTheme.hasWatercolorBg ? '11.48%' : '10.56%',
+                      right: activeTheme.hasWatercolorBg ? '11.48%' : '10.56%',
+                      top: activeTheme.hasWatercolorBg ? '18.37%' : '18.81%',
+                      height: activeTheme.hasWatercolorBg ? '60.3%' : '63.85%',
+                      border: `1.5px solid ${activeTheme.accentGold}`,
+                    }}
                   >
                     <img
                       src={safePhotos[0]}
@@ -475,15 +494,22 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                     />
                   </div>
 
-                  <div className="relative z-10 pb-0.5 text-center">
+                  {/* Footer Typography — centered cleanly in bottom band */}
+                  <div
+                    className="pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center justify-center px-5 text-center"
+                    style={{
+                      top: activeTheme.hasWatercolorBg ? '78.67%' : '82.66%',
+                      bottom: '3.85%',
+                    }}
+                  >
                     <p
-                      className="font-editorial text-[11px] italic"
+                      className="font-editorial text-[9.5px] italic leading-tight sm:text-[10.5px]"
                       style={{ color: activeTheme.textPrimary }}
                     >
                       Capture Moment
                     </p>
                     <p
-                      className="text-[8px] tracking-[0.16em] uppercase"
+                      className="mt-0.5 text-[5.5px] font-semibold tracking-[0.22em] uppercase sm:text-[6px]"
                       style={{ color: activeTheme.textMuted }}
                     >
                       {config.eventDate}
@@ -494,33 +520,84 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
             ) : /* MODE B: 9:16 Story · Grid 4 Foto */
             activeTheme.isHappyWedding ? (
               <div className="relative aspect-[9/16] w-[212px] overflow-hidden rounded-xl bg-[#141212] shadow-xl sm:w-[234px]">
-                {/* Top 2x2 Grid Region (65.677% height = 1261 / 1920) */}
+                {/* Top Scenery from IMG-20261216-WA0043 (top 35.99% = 691 / 1920) */}
                 <div
-                  className="relative flex w-full flex-col justify-between px-1.5 pt-4 pb-4"
-                  style={{ height: '65.677%' }}
+                  className="pointer-events-none absolute inset-x-0 top-0 overflow-hidden"
+                  style={{ height: '35.99%' }}
                 >
-                  <span className="pointer-events-none absolute left-2 top-1.5 text-[6px] font-bold tracking-wider text-white">
-                    {dateCode}
-                  </span>
-
-                  <div className="grid h-full w-full grid-cols-2 grid-rows-2 gap-1">
-                    {[0, 1, 2, 3].map((slotIdx) =>
-                      renderGridCell(slotIdx, 'happy-wedding')
-                    )}
-                  </div>
-
-                  <span className="pointer-events-none absolute bottom-1.5 right-2 text-[6px] font-bold tracking-wider text-white uppercase">
-                    {config.coupleNames}
-                  </span>
+                  <img
+                    src={HAPPY_WEDDING_FULL_URL}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                    className="w-full select-none object-cover object-top"
+                    style={{ height: '195.34%' }}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-[32%]"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, rgba(20,18,18,0) 0%, rgba(20,18,18,0.78) 65%, rgba(20,18,18,1) 100%)',
+                    }}
+                  />
                 </div>
 
-                {/* Bottom Happy Wedding Textured Panel (anchored at bottom) */}
+                {/* Middle 2x2 Grid of 4 Guest Photos centered at 29.58%..63.33% */}
+                <div
+                  className="absolute z-10 grid grid-cols-2 grid-rows-2 gap-1.5"
+                  style={{
+                    left: `${(86 / 1080) * 100}%`,
+                    top: `${(568 / 1920) * 100}%`,
+                    width: `${(908 / 1080) * 100}%`,
+                    height: `${(648 / 1920) * 100}%`,
+                  }}
+                >
+                  {[0, 1, 2, 3].map((slotIdx) => {
+                    const t = getSlotTransform(slotIdx);
+                    const isSelected = activeSlotIndex === slotIdx;
+                    return (
+                      <div
+                        key={slotIdx}
+                        onPointerDown={(e) => handlePointerDown(slotIdx, e)}
+                        onPointerMove={handlePointerMove}
+                        onPointerUp={handlePointerUp}
+                        onPointerCancel={handlePointerUp}
+                        className={`relative h-full w-full cursor-grab overflow-hidden rounded-[4px] bg-[#F3EFE6] p-[1.5px] shadow-md active:cursor-grabbing touch-none ${
+                          isSelected ? 'ring-2 ring-[#D91B3A] ring-offset-1 ring-offset-[#141212]' : ''
+                        }`}
+                      >
+                        <div className="h-full w-full overflow-hidden rounded-[3px]">
+                          <img
+                            src={safePhotos[slotIdx]}
+                            alt={`Foto ${slotIdx + 1}`}
+                            draggable={false}
+                            className="h-full w-full select-none object-cover transition-[filter] duration-150"
+                            style={{
+                              filter: activeFilterCss,
+                              transform: `scale(${t.zoom}) translate(${t.offsetX * 22}%, ${t.offsetY * 22}%)`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <span
+                  className="pointer-events-none absolute right-2.5 z-10 text-[5.5px] font-bold tracking-wider text-white uppercase"
+                  style={{ top: `${(1234 / 1920) * 100}%` }}
+                >
+                  {config.coupleNames}
+                </span>
+
+                {/* Bottom Happy Wedding Textured Panel */}
                 <img
                   src={HAPPY_WEDDING_BOTTOM_URL}
                   alt=""
                   aria-hidden="true"
                   draggable={false}
-                  className="pointer-events-none absolute inset-x-0 bottom-0 w-full select-none"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 z-10 w-full select-none"
                   style={{ height: '35.365%' }}
                 />
 
@@ -531,7 +608,7 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                     <div
                       key={idx}
                       aria-hidden="true"
-                      className="pointer-events-none absolute overflow-hidden"
+                      className="pointer-events-none absolute z-20 overflow-hidden"
                       style={{
                         left: `${(box.x / 1080) * 100}%`,
                         top: `${((box.y + 570) / 1920) * 100}%`,
@@ -561,10 +638,9 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
               </div>
             ) : (
               <div
-                className="relative flex aspect-[9/16] w-[212px] flex-col justify-between overflow-hidden rounded-xl p-3.5 shadow-xl transition-colors duration-200 sm:w-[234px]"
+                className="relative aspect-[9/16] w-[212px] overflow-hidden rounded-xl shadow-xl transition-colors duration-200 sm:w-[234px]"
                 style={{
                   background: `linear-gradient(155deg, ${activeTheme.bgPrimary}, ${activeTheme.bgSecondary})`,
-                  border: `1.5px solid ${activeTheme.accentGold}66`,
                 }}
               >
                 {activeTheme.hasWatercolorBg && (
@@ -573,66 +649,88 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                       src={WATERCOLOR_THEME_BG_URL}
                       alt=""
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+                      className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
                     />
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-[20%]"
                       style={{
                         background:
-                          'linear-gradient(180deg, rgba(250,245,237,0.3) 0%, rgba(250,245,237,0.74) 15%, rgba(250,245,237,0.35) 84%, rgba(250,245,237,0.78) 100%)',
+                          'radial-gradient(ellipse 80% 78% at 50% 56%, rgba(252,248,241,0.78) 0%, rgba(252,248,241,0.34) 65%, rgba(252,248,241,0) 100%)',
+                      }}
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-[22%]"
+                      style={{
+                        background:
+                          'radial-gradient(ellipse 72% 70% at 50% 48%, rgba(252,248,241,0.84) 0%, rgba(252,248,241,0.46) 62%, rgba(252,248,241,0) 100%)',
                       }}
                     />
                   </>
                 )}
 
                 <div
-                  className="pointer-events-none absolute inset-2 z-10 rounded-lg"
-                  style={{ border: `1px solid ${activeTheme.accentGold}55` }}
+                  className="pointer-events-none absolute z-10 rounded-[2px]"
+                  style={{
+                    inset: '1.98% 3.52%',
+                    border: `1px solid ${activeTheme.accentGold}85`,
+                  }}
+                />
+                <div
+                  className="pointer-events-none absolute z-10 rounded-[1px]"
+                  style={{
+                    inset: '2.81% 5%',
+                    border: `0.75px solid ${activeTheme.accentGold}47`,
+                  }}
                 />
 
                 {!activeTheme.hasWatercolorBg && (
                   <>
                     <FloralCornerOrnament
                       position="top-left"
-                      sizeClass="h-11 w-11"
-                      petalColor={activeTheme.id === 'ivory' ? '#DFA6AE' : '#F3C7CD'}
-                      leafColor={activeTheme.id === 'ivory' ? '#6D856F' : '#8BA88E'}
+                      sizeClass="h-10 w-10"
+                      petalColor={ornateColors.petal}
+                      leafColor={ornateColors.leaf}
                       accentColor={activeTheme.accentGold}
                     />
                     <FloralCornerOrnament
                       position="top-right"
-                      sizeClass="h-11 w-11"
-                      petalColor={activeTheme.id === 'ivory' ? '#DFA6AE' : '#F3C7CD'}
-                      leafColor={activeTheme.id === 'ivory' ? '#6D856F' : '#8BA88E'}
+                      sizeClass="h-10 w-10"
+                      petalColor={ornateColors.petal}
+                      leafColor={ornateColors.leaf}
                       accentColor={activeTheme.accentGold}
                     />
                     <FloralCornerOrnament
                       position="bottom-left"
-                      sizeClass="h-11 w-11"
-                      petalColor={activeTheme.id === 'ivory' ? '#DFA6AE' : '#F3C7CD'}
-                      leafColor={activeTheme.id === 'ivory' ? '#6D856F' : '#8BA88E'}
+                      sizeClass="h-10 w-10"
+                      petalColor={ornateColors.petal}
+                      leafColor={ornateColors.leaf}
                       accentColor={activeTheme.accentGold}
                     />
                     <FloralCornerOrnament
                       position="bottom-right"
-                      sizeClass="h-11 w-11"
-                      petalColor={activeTheme.id === 'ivory' ? '#DFA6AE' : '#F3C7CD'}
-                      leafColor={activeTheme.id === 'ivory' ? '#6D856F' : '#8BA88E'}
+                      sizeClass="h-10 w-10"
+                      petalColor={ornateColors.petal}
+                      leafColor={ornateColors.leaf}
                       accentColor={activeTheme.accentGold}
                     />
                   </>
                 )}
 
-                <div className="relative z-10 pt-1 text-center">
+                {/* Header Typography */}
+                <div
+                  className="pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center px-5 text-center"
+                  style={{ top: '5.5%' }}
+                >
                   <p
-                    className="text-[8px] font-semibold tracking-[0.22em] uppercase"
+                    className="text-[5.5px] font-semibold tracking-[0.28em] uppercase sm:text-[6.2px]"
                     style={{ color: activeTheme.textMuted }}
                   >
                     The Wedding of
                   </p>
                   <h2
-                    className="mt-0.5 font-editorial text-lg font-semibold leading-tight"
+                    className="mt-0.5 max-w-full truncate font-editorial text-[14px] font-semibold leading-tight sm:text-[15.5px]"
                     style={{
                       color: activeTheme.hasWatercolorBg
                         ? activeTheme.textPrimary
@@ -641,30 +739,48 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                   >
                     {config.coupleNames}
                   </h2>
-                  <div className="scale-75 origin-top">
-                    <FloralDividerOrnament
-                      petalColor={activeTheme.id === 'ivory' ? '#DFA6AE' : '#F3C7CD'}
-                      leafColor={activeTheme.id === 'ivory' ? '#6D856F' : '#8BA88E'}
-                      accentColor={activeTheme.accentGold}
-                    />
+                  <div className="mt-0.5 flex h-3 w-full items-center justify-center">
+                    <div className="scale-[0.55]">
+                      <FloralDividerOrnament
+                        petalColor={ornateColors.petal}
+                        leafColor={ornateColors.leaf}
+                        accentColor={activeTheme.accentGold}
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div className="relative z-10 my-2 grid flex-1 grid-cols-2 grid-rows-2 gap-1.5">
+                {/* 2x2 Photo Grid */}
+                <div
+                  className="absolute z-10 grid grid-cols-2 grid-rows-2 gap-1.5"
+                  style={{
+                    left: activeTheme.hasWatercolorBg ? '9.44%' : '8.7%',
+                    right: activeTheme.hasWatercolorBg ? '9.44%' : '8.7%',
+                    top: activeTheme.hasWatercolorBg ? '16.35%' : '16.56%',
+                    height: activeTheme.hasWatercolorBg ? '63.96%' : '68.33%',
+                  }}
+                >
                   {[0, 1, 2, 3].map((slotIdx) =>
                     renderGridCell(slotIdx, 'ornate')
                   )}
                 </div>
 
-                <div className="relative z-10 pb-0.5 text-center">
+                {/* Footer Typography */}
+                <div
+                  className="pointer-events-none absolute inset-x-0 z-10 flex flex-col items-center justify-center px-5 text-center"
+                  style={{
+                    top: activeTheme.hasWatercolorBg ? '80.31%' : '84.9%',
+                    bottom: '2.81%',
+                  }}
+                >
                   <p
-                    className="font-editorial text-[11px] italic"
+                    className="font-editorial text-[9.5px] italic leading-tight sm:text-[10.5px]"
                     style={{ color: activeTheme.textPrimary }}
                   >
                     Capture Moment
                   </p>
                   <p
-                    className="text-[8px] tracking-[0.16em] uppercase"
+                    className="mt-0.5 text-[5.5px] font-semibold tracking-[0.22em] uppercase sm:text-[6px]"
                     style={{ color: activeTheme.textMuted }}
                   >
                     {config.eventDate}
@@ -721,37 +837,42 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
               </button>
             </div>
 
-            {/* Frame Options Row */}
-            <div
-              className="mt-2.5 flex w-full max-w-md items-center justify-start gap-2 overflow-x-auto px-2 pb-1 sm:justify-center"
-              role="group"
-              aria-label="Pilih bingkai foto"
-            >
-              {availableFrames.map((theme) => {
-                const selected = effectiveThemeId === theme.id;
-                return (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    onClick={() =>
-                      onChangeAdjustment({ ...adjustment, frameThemeId: theme.id })
-                    }
-                    className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                      selected
-                        ? 'border-zinc-900 bg-zinc-900 text-white'
-                        : 'border-zinc-300/80 bg-white/85 text-zinc-700 hover:border-zinc-500'
-                    }`}
-                  >
-                    {!theme.isNoFrame && (
-                      <span
-                        className="h-3 w-3 rounded-full border border-black/15"
-                        style={{ backgroundColor: theme.swatchColor }}
-                      />
-                    )}
-                    <span>{theme.label}</span>
-                  </button>
-                );
-              })}
+            {/* Frame & Color Options Row */}
+            <div className="mt-2.5 w-full max-w-md px-2">
+              <p className="mb-1.5 text-center text-[11px] font-medium text-zinc-500">
+                Bingkai &amp; Pilihan Warna
+              </p>
+              <div
+                className="flex w-full flex-nowrap items-center justify-start gap-2 overflow-x-auto pb-1.5 sm:flex-wrap sm:justify-center"
+                role="group"
+                aria-label="Pilih bingkai dan warna foto"
+              >
+                {availableFrames.map((theme) => {
+                  const selected = effectiveThemeId === theme.id;
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      onClick={() =>
+                        onChangeAdjustment({ ...adjustment, frameThemeId: theme.id })
+                      }
+                      className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                        selected
+                          ? 'border-zinc-900 bg-zinc-900 text-white'
+                          : 'border-zinc-300/80 bg-white/85 text-zinc-700 hover:border-zinc-500'
+                      }`}
+                    >
+                      {!theme.isNoFrame && (
+                        <span
+                          className="h-3 w-3 rounded-full border border-black/15"
+                          style={{ backgroundColor: theme.swatchColor }}
+                        />
+                      )}
+                      <span>{theme.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
