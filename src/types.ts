@@ -11,7 +11,7 @@ export type PhotoboothStep =
 
 export type AppSection = 'photobooth' | 'qr-studio' | 'gallery';
 
-export type PhotoLayoutMode = 'single-4-3' | 'grid-9-16';
+export type PhotoLayoutMode = 'single-4-5' | 'grid-9-16' | 'single-4-3';
 
 export type PhotoFilterId =
   | 'asli'
@@ -22,7 +22,14 @@ export type PhotoFilterId =
   | 'warm'
   | 'vivid';
 
-export type FrameThemeId = 'mirror' | 'floral' | 'emerald' | 'maroon' | 'ivory' | 'none';
+export type FrameThemeId =
+  | 'happy-wedding'
+  | 'none'
+  | 'floral'
+  | 'emerald'
+  | 'maroon'
+  | 'ivory'
+  | 'mirror';
 
 export interface EventConfig {
   coupleNames: string;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Component, type ErrorInfo, type ReactNode, useCallback, useEffect, useState } from 'react';
 import type {
   AppSection,
   EventConfig,
@@ -7,6 +7,13 @@ import type {
   PhotoLayoutMode,
   PhotoboothStep,
 } from './types';
+import {
+  createSharedSubmission,
+  deleteSharedSubmission,
+  fetchSharedEventConfig,
+  saveSharedEventConfig,
+  subscribeSharedSubmissions,
+} from './firebase';
 import { composeFramedPhotoDataUrl } from './utils/photoComposer';
 import { WelcomeScreen } from './components/photobooth/WelcomeScreen';
 import { CameraStep } from './components/photobooth/CameraStep';
@@ -30,7 +37,7 @@ const DEFAULT_CONFIG: EventConfig = {
 
 const INITIAL_ADJUSTMENT: PhotoAdjustment = {
   filterId: 'asli',
-  frameThemeId: 'mirror',
+  frameThemeId: 'happy-wedding',
   zoom: 1,
   offsetX: 0,
   offsetY: 0,
@@ -38,6 +45,49 @@ const INITIAL_ADJUSTMENT: PhotoAdjustment = {
 
 const LS_CONFIG_KEY = 'tj_wedding_config_v1';
 const LS_SUBMISSIONS_KEY = 'tj_wedding_submissions_v1';
+
+class AppErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('App error boundary caught:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center px-6">
+          <div className="max-w-md w-full bg-white border border-[#E6DFD5] rounded-2xl p-6 text-center shadow-sm">
+            <h2 className="font-serif-display text-2xl text-[#1F2421] mb-2">
+              Terjadi Gangguan Koneksi
+            </h2>
+            <p className="text-sm text-[#5C645E] mb-5">
+              Halaman mengalami gangguan sementara. Silakan muat ulang untuk melanjutkan photobooth.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-5 py-2.5 rounded-xl bg-[#A33344] text-white text-sm font-medium hover:bg-[#8E2A39] transition"
+            >
+              Muat Ulang
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function isJsonResponse(res: Response): boolean {
   const ct = res.headers.get('content-type') || '';
@@ -89,7 +139,7 @@ function writeLocalSubmissions(items: GuestSubmission[]) {
   }
 }
 
-export default function App() {
+function AppContent() {
   const [config, setConfig] = useState<EventConfig>(DEFAULT_CONFIG);
   const [submissions, setSubmissions] = useState<GuestSubmission[]>([]);
 
@@ -98,7 +148,7 @@ export default function App() {
   const [isHostMode, setIsHostMode] = useState<boolean>(false);
 
   // Active photobooth session state
-  const [layoutMode, setLayoutMode] = useState<PhotoLayoutMode>('single-4-3');
+  const [layoutMode, setLayoutMode] = useState<PhotoLayoutMode>('single-4-5');
   const [capturedPhotos, setCapturedPhotos] = useState<string[]>([]);
   const [adjustment, setAdjustment] = useState<PhotoAdjustment>(INITIAL_ADJUSTMENT);
   const [framedPhotoDataUrl, setFramedPhotoDataUrl] = useState<string | null>(null);
@@ -106,11 +156,11 @@ export default function App() {
   const [voiceDurationSec, setVoiceDurationSec] = useState<number>(0);
   const [latestSubmission, setLatestSubmission] = useState<GuestSubmission | null>(null);
 
-  const loadInitialData = useCallback(async () => {
+  const loadFallbackData = useCallback(async (loadSubs: boolean) => {
     try {
       const [cfgRes, subRes] = await Promise.all([
         fetch('/api/config'),
-        fetch('/api/submissions'),
+        loadSubs ? fetch('/api/submissions') : Promise.resolve(null),
       ]);
       if (cfgRes.ok && isJsonResponse(cfgRes)) {
         const cfgJson = (await cfgRes.json()) as { config?: EventConfig };
@@ -118,20 +168,57 @@ export default function App() {
       } else {
         setConfig(readLocalConfig());
       }
-      if (subRes.ok && isJsonResponse(subRes)) {
-        const subJson = (await subRes.json()) as { submissions?: GuestSubmission[] };
-        if (Array.isArray(subJson.submissions)) setSubmissions(subJson.submissions);
-      } else {
-        setSubmissions(readLocalSubmissions());
+      if (loadSubs) {
+        if (subRes && subRes.ok && isJsonResponse(subRes)) {
+          const subJson = (await subRes.json()) as { submissions?: GuestSubmission[] };
+          if (Array.isArray(subJson.submissions)) setSubmissions(subJson.submissions);
+        } else {
+          setSubmissions(readLocalSubmissions());
+        }
       }
     } catch {
       setConfig(readLocalConfig());
-      setSubmissions(readLocalSubmissions());
+      if (loadSubs) {
+        setSubmissions(readLocalSubmissions());
+      }
     }
   }, []);
 
   useEffect(() => {
-    void loadInitialData();
+    let active = true;
+
+    const loadSharedConfig = async () => {
+      try {
+        const sharedCfg = await fetchSharedEventConfig();
+        if (!active) return;
+        if (sharedCfg) {
+          const merged: EventConfig = { ...DEFAULT_CONFIG, ...sharedCfg };
+          setConfig(merged);
+          writeLocalConfig(merged);
+          return;
+        }
+      } catch {
+        // Fallback to local / Express config below
+      }
+      if (active) {
+        void loadFallbackData(false);
+      }
+    };
+
+    void loadSharedConfig();
+
+    const unsubscribe = subscribeSharedSubmissions(
+      (items) => {
+        if (!active) return;
+        setSubmissions(items);
+        writeLocalSubmissions(items);
+      },
+      () => {
+        if (active) {
+          void loadFallbackData(true);
+        }
+      }
+    );
 
     const resolveRoute = () => {
       const params = new URLSearchParams(window.location.search);
@@ -166,16 +253,18 @@ export default function App() {
     window.addEventListener('popstate', resolveRoute);
     window.addEventListener('hashchange', resolveRoute);
     return () => {
+      active = false;
+      unsubscribe();
       window.removeEventListener('popstate', resolveRoute);
       window.removeEventListener('hashchange', resolveRoute);
     };
-  }, [loadInitialData]);
+  }, [loadFallbackData]);
 
   const resetPhotoboothSession = (nextStep: PhotoboothStep) => {
     setCapturedPhotos([]);
     setAdjustment({
       ...INITIAL_ADJUSTMENT,
-      frameThemeId: layoutMode === 'grid-9-16' ? 'floral' : 'mirror',
+      frameThemeId: 'happy-wedding',
     });
     setFramedPhotoDataUrl(null);
     setVoiceNoteDataUrl(null);
@@ -188,15 +277,30 @@ export default function App() {
   const handleChangeLayoutMode = (nextMode: PhotoLayoutMode) => {
     setLayoutMode(nextMode);
     if (nextMode === 'grid-9-16' && adjustment.frameThemeId === 'mirror') {
-      setAdjustment((prev) => ({ ...prev, frameThemeId: 'floral' }));
-    } else if (nextMode === 'single-4-3' && adjustment.frameThemeId !== 'mirror') {
-      setAdjustment((prev) => ({ ...prev, frameThemeId: 'mirror' }));
+      setAdjustment((prev) => ({ ...prev, frameThemeId: 'happy-wedding' }));
     }
   };
 
   const handleUpdateConfig = async (
     patch: Partial<EventConfig> & { coverPhotoDataUrl?: string | null }
   ) => {
+    const { coverPhotoDataUrl, ...rest } = patch;
+    const nextConfig: EventConfig = {
+      ...config,
+      ...rest,
+      ...(coverPhotoDataUrl !== undefined
+        ? { coverPhotoUrl: coverPhotoDataUrl }
+        : {}),
+    };
+    setConfig(nextConfig);
+    writeLocalConfig(nextConfig);
+
+    try {
+      await saveSharedEventConfig(nextConfig);
+    } catch {
+      // ignore if offline
+    }
+
     try {
       const res = await fetch('/api/config', {
         method: 'PUT',
@@ -206,44 +310,33 @@ export default function App() {
       if (res.ok && isJsonResponse(res)) {
         const data = (await res.json()) as { config: EventConfig };
         setConfig(data.config);
-        return;
+        writeLocalConfig(data.config);
       }
     } catch {
-      // fallback to localStorage on static hosting
+      // static host: Firestore + localStorage already updated
     }
-
-    const { coverPhotoDataUrl, ...rest } = patch;
-    setConfig((prev) => {
-      const next: EventConfig = {
-        ...prev,
-        ...rest,
-        ...(coverPhotoDataUrl !== undefined
-          ? { coverPhotoUrl: coverPhotoDataUrl }
-          : {}),
-      };
-      writeLocalConfig(next);
-      return next;
-    });
   };
 
   const handleDeleteSubmission = async (id: string) => {
-    try {
-      const res = await fetch(`/api/submissions/${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-      });
-      if (res.ok && isJsonResponse(res)) {
-        setSubmissions((prev) => prev.filter((item) => item.id !== id));
-        return;
-      }
-    } catch {
-      // fallback to localStorage on static hosting
-    }
-
     setSubmissions((prev) => {
       const next = prev.filter((item) => item.id !== id);
       writeLocalSubmissions(next);
       return next;
     });
+
+    try {
+      await deleteSharedSubmission(id);
+    } catch {
+      // ignore if offline / already deleted locally
+    }
+
+    try {
+      await fetch(`/api/submissions/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+    } catch {
+      // static host: Firestore already deleted
+    }
   };
 
   const handleSubmitGuestEntry = async (guestName: string, wish: string) => {
@@ -251,9 +344,14 @@ export default function App() {
       throw new Error('Foto belum tersedia.');
     }
 
+    const cleanName = guestName.trim().slice(0, 80);
+    if (!cleanName) {
+      throw new Error('Nama Anda wajib diisi.');
+    }
+
     const effectiveThemeId =
       layoutMode === 'grid-9-16' && adjustment.frameThemeId === 'mirror'
-        ? 'floral'
+        ? 'happy-wedding'
         : adjustment.frameThemeId;
 
     // Render final framed photo stamped with guest name
@@ -269,13 +367,62 @@ export default function App() {
       guestName,
     });
 
+    const entryId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+    const safeWish = wish.trim().slice(0, 500);
+
+    try {
+      const savedShared = await createSharedSubmission({
+        id: entryId,
+        guestName: cleanName,
+        wish: safeWish,
+        framedImageUrl: personalizedFramedDataUrl,
+        filterId: adjustment.filterId,
+        frameThemeId: effectiveThemeId,
+        layoutMode,
+        voiceNoteUrl: voiceNoteDataUrl,
+        voiceDurationSec,
+      });
+
+      setSubmissions((prev) => {
+        const filtered = prev.filter((item) => item.id !== savedShared.id);
+        const next = [savedShared, ...filtered];
+        writeLocalSubmissions(next);
+        return next;
+      });
+      setLatestSubmission(savedShared);
+      setStep('thankyou');
+
+      // Best-effort sync with local Express dev backend if running
+      void fetch('/api/submissions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          guestName: cleanName,
+          wish: safeWish,
+          framedImageDataUrl: personalizedFramedDataUrl,
+          filterId: adjustment.filterId,
+          frameThemeId: effectiveThemeId,
+          layoutMode,
+          voiceNoteDataUrl,
+          voiceDurationSec,
+        }),
+      }).catch(() => undefined);
+      return;
+    } catch {
+      // Fallback to local Express / localStorage if offline
+    }
+
     try {
       const res = await fetch('/api/submissions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          guestName,
-          wish,
+          guestName: cleanName,
+          wish: safeWish,
           framedImageDataUrl: personalizedFramedDataUrl,
           filterId: adjustment.filterId,
           frameThemeId: effectiveThemeId,
@@ -301,16 +448,12 @@ export default function App() {
       if (err instanceof Error && err.message === 'Nama Anda wajib diisi.') {
         throw err;
       }
-      // Static host fallback below when /api/submissions is unavailable
     }
 
     const localSubmission: GuestSubmission = {
-      id:
-        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      guestName: guestName.trim().slice(0, 80),
-      wish: wish.trim().slice(0, 500),
+      id: entryId,
+      guestName: cleanName,
+      wish: safeWish,
       framedImageUrl: personalizedFramedDataUrl,
       filterId: adjustment.filterId,
       frameThemeId: effectiveThemeId,
@@ -400,6 +543,12 @@ export default function App() {
           setFramedPhotoDataUrl(framedUrl);
           setStep('voice');
         }}
+        onSkipVoice={(framedUrl) => {
+          setFramedPhotoDataUrl(framedUrl);
+          setVoiceNoteDataUrl(null);
+          setVoiceDurationSec(0);
+          setStep('form');
+        }}
       />
     );
   }
@@ -452,5 +601,13 @@ export default function App() {
       onOpenQrStudio={() => setSection('qr-studio')}
       onOpenGallery={() => setSection('gallery')}
     />
+  );
+}
+
+export default function App() {
+  return (
+    <AppErrorBoundary>
+      <AppContent />
+    </AppErrorBoundary>
   );
 }

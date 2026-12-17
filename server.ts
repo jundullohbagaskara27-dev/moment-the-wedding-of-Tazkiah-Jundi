@@ -219,11 +219,13 @@ async function startServer() {
       wish: typeof body.wish === 'string' ? body.wish.trim().slice(0, 500) : '',
       framedImageUrl,
       filterId: typeof body.filterId === 'string' ? body.filterId.slice(0, 30) : 'asli',
-      frameThemeId: typeof body.frameThemeId === 'string' ? body.frameThemeId.slice(0, 30) : 'mirror',
+      frameThemeId: typeof body.frameThemeId === 'string' ? body.frameThemeId.slice(0, 30) : 'happy-wedding',
       layoutMode:
-        body.layoutMode === 'grid-9-16' || body.layoutMode === 'single-4-3'
+        body.layoutMode === 'grid-9-16' ||
+        body.layoutMode === 'single-4-5' ||
+        body.layoutMode === 'single-4-3'
           ? body.layoutMode
-          : 'single-4-3',
+          : 'single-4-5',
       voiceNoteUrl,
       voiceDurationSec:
         typeof body.voiceDurationSec === 'number' && Number.isFinite(body.voiceDurationSec)

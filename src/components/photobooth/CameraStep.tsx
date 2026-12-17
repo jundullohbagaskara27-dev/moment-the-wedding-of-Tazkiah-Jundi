@@ -132,7 +132,7 @@ export const CameraStep: React.FC<CameraStepProps> = ({
       return;
     }
 
-    if (layoutMode === 'single-4-3') {
+    if (layoutMode === 'single-4-5' || layoutMode === 'single-4-3') {
       window.setTimeout(() => {
         stopStream();
         onCaptured([dataUrl]);
@@ -226,13 +226,12 @@ export const CameraStep: React.FC<CameraStepProps> = ({
       });
 
     try {
-      const selected =
-        layoutMode === 'single-4-3' ? [files[0]] : files.slice(0, 4);
+      const isSingle = layoutMode === 'single-4-5' || layoutMode === 'single-4-3';
+      const selected = isSingle ? [files[0]] : files.slice(0, 4);
       const urls = await Promise.all(selected.map(readFileAsDataUrl));
-      const finalPhotos =
-        layoutMode === 'single-4-3'
-          ? [urls[0]]
-          : [0, 1, 2, 3].map((idx) => urls[idx % urls.length]);
+      const finalPhotos = isSingle
+        ? [urls[0]]
+        : [0, 1, 2, 3].map((idx) => urls[idx % urls.length]);
 
       stopStream();
       onCaptured(finalPhotos);
@@ -273,9 +272,9 @@ export const CameraStep: React.FC<CameraStepProps> = ({
           <div
             aria-hidden="true"
             className={`pointer-events-none absolute inset-6 mx-auto rounded-2xl border border-white/15 ${
-              layoutMode === 'single-4-3'
-                ? 'aspect-[3/4] max-w-md'
-                : 'aspect-[3/4] max-w-sm'
+              layoutMode === 'single-4-5' || layoutMode === 'single-4-3'
+                ? 'aspect-[4/5] max-w-md'
+                : 'aspect-[4/5] max-w-sm'
             }`}
           />
         )}
@@ -390,7 +389,7 @@ export const CameraStep: React.FC<CameraStepProps> = ({
         <div className="mx-auto flex max-w-md flex-col items-center gap-3">
           {/* Layout Ratio + Timer controls */}
           <div className="flex w-full flex-wrap items-center justify-center gap-2">
-            {/* Layout size choice: 4:3 (1 Foto) vs 9:16 (Grid 4 Foto) */}
+            {/* Layout size choice: 4:5 (1 Foto) vs 9:16 (Grid 4 Foto) */}
             <div
               className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 p-1"
               role="group"
@@ -399,15 +398,15 @@ export const CameraStep: React.FC<CameraStepProps> = ({
               <button
                 type="button"
                 disabled={isBusy}
-                onClick={() => handleSelectLayout('single-4-3')}
+                onClick={() => handleSelectLayout('single-4-5')}
                 className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                  layoutMode === 'single-4-3'
+                  layoutMode === 'single-4-5' || layoutMode === 'single-4-3'
                     ? 'bg-[#D91B3A] text-white'
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 <Square className="h-3.5 w-3.5" />
-                <span>4:3 · 1 Foto</span>
+                <span>4:5 · 1 Foto</span>
               </button>
               <button
                 type="button"

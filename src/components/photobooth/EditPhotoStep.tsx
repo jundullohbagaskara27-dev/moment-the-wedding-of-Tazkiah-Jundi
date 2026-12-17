@@ -2,8 +2,10 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Loader2,
+  MicOff,
   Move,
   RotateCcw,
+  Sparkles,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -15,10 +17,12 @@ import type {
 } from '../../types';
 import {
   composeFramedPhotoDataUrl,
+  formatCompactDateCode,
   getAvailableFramesForLayout,
   getFilterCss,
   getFrameTheme,
-  MIRROR_FRAME_BG_URL,
+  HAPPY_WEDDING_BOTTOM_URL,
+  HAPPY_WEDDING_MINI_BOXES,
   PHOTO_FILTERS,
   WATERCOLOR_THEME_BG_URL,
 } from '../../utils/photoComposer';
@@ -37,6 +41,7 @@ interface EditPhotoStepProps {
   onChangeAdjustment: (next: PhotoAdjustment) => void;
   onRetake: () => void;
   onConfirm: (framedDataUrl: string) => void;
+  onSkipVoice: (framedDataUrl: string) => void;
 }
 
 const DEFAULT_SLOT: SlotTransform = { zoom: 1, offsetX: 0, offsetY: 0 };
@@ -49,8 +54,9 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
   onChangeAdjustment,
   onRetake,
   onConfirm,
+  onSkipVoice,
 }) => {
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [processingMode, setProcessingMode] = useState<'voice' | 'skip' | null>(null);
   const [activeSlotIndex, setActiveSlotIndex] = useState(0);
 
   const dragStateRef = useRef<{
@@ -74,22 +80,22 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
     [layoutMode]
   );
 
-  // Restrict black mirror frame strictly to 4:3 (1 Foto)
   const effectiveThemeId = useMemo(() => {
     const allowed = availableFrames.some((f) => f.id === adjustment.frameThemeId);
     if (allowed) return adjustment.frameThemeId;
-    return layoutMode === 'grid-9-16' ? 'floral' : 'mirror';
-  }, [adjustment.frameThemeId, availableFrames, layoutMode]);
+    return 'happy-wedding';
+  }, [adjustment.frameThemeId, availableFrames]);
 
   const activeTheme = getFrameTheme(effectiveThemeId);
   const activeFilterCss = getFilterCss(adjustment.filterId);
+  const isSingleMode = layoutMode === 'single-4-5' || layoutMode === 'single-4-3';
 
   const safePhotos = useMemo(() => {
-    if (layoutMode === 'single-4-3') {
+    if (isSingleMode) {
       return [photos[0]];
     }
     return [0, 1, 2, 3].map((idx) => photos[idx % photos.length]);
-  }, [layoutMode, photos]);
+  }, [isSingleMode, photos]);
 
   const getSlotTransform = (slotIdx: number): SlotTransform =>
     adjustment.slotTransforms?.[slotIdx] ?? {
@@ -98,9 +104,7 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
       offsetY: adjustment.offsetY,
     };
 
-  const activeSlotTransform = getSlotTransform(
-    layoutMode === 'grid-9-16' ? activeSlotIndex : 0
-  );
+  const activeSlotTransform = getSlotTransform(isSingleMode ? 0 : activeSlotIndex);
 
   const updateSlotTransform = (
     slotIdx: number,
@@ -172,9 +176,9 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
     });
   };
 
-  const handleContinue = async () => {
-    if (isProcessing) return;
-    setIsProcessing(true);
+  const handleExportAndProceed = async (mode: 'voice' | 'skip') => {
+    if (processingMode) return;
+    setProcessingMode(mode);
     try {
       const framedDataUrl = await composeFramedPhotoDataUrl({
         photos: safePhotos,
@@ -186,13 +190,20 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
         coupleNames: config.coupleNames,
         eventDate: config.eventDate,
       });
-      onConfirm(framedDataUrl);
+      if (mode === 'skip') {
+        onSkipVoice(framedDataUrl);
+      } else {
+        onConfirm(framedDataUrl);
+      }
     } finally {
-      setIsProcessing(false);
+      setProcessingMode(null);
     }
   };
 
-  const renderGridCell = (slotIdx: number, isNoFrame: boolean) => {
+  const renderGridCell = (
+    slotIdx: number,
+    variant: 'no-frame' | 'happy-wedding' | 'ornate'
+  ) => {
     const t = getSlotTransform(slotIdx);
     const isSelected = activeSlotIndex === slotIdx;
     return (
@@ -203,10 +214,14 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         className={`relative h-full w-full cursor-grab overflow-hidden active:cursor-grabbing touch-none ${
-          isNoFrame ? 'rounded-md' : 'rounded-lg'
+          variant === 'no-frame'
+            ? 'rounded-md'
+            : variant === 'happy-wedding'
+            ? 'rounded-[4px]'
+            : 'rounded-lg'
         } ${isSelected ? 'ring-2 ring-[#D91B3A] ring-offset-1' : ''}`}
         style={
-          !isNoFrame
+          variant === 'ornate'
             ? { border: `1px solid ${activeTheme.accentGold}` }
             : undefined
         }
@@ -224,6 +239,8 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
       </div>
     );
   };
+
+  const dateCode = formatCompactDateCode(config.eventDate);
 
   return (
     <div className="relative flex min-h-[100dvh] flex-col bg-[#FAF5ED] text-[#253326]">
@@ -243,59 +260,24 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
             <div className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#4D5D4E]">
               <Move className="h-3.5 w-3.5" />
               <span>
-                {layoutMode === 'grid-9-16'
+                {!isSingleMode
                   ? `Ketuk & seret foto #${activeSlotIndex + 1} untuk atur posisi`
                   : 'Seret foto untuk atur posisi'}
               </span>
             </div>
 
-            {layoutMode === 'single-4-3' ? (
-              /* MODE A: 4:3 · 1 Foto */
-              activeTheme.isNoFrame ? (
-                <div
-                  onPointerDown={(e) => handlePointerDown(0, e)}
-                  onPointerMove={handlePointerMove}
-                  onPointerUp={handlePointerUp}
-                  onPointerCancel={handlePointerUp}
-                  className="relative aspect-[3/4] w-[240px] cursor-grab overflow-hidden rounded-xl bg-zinc-900 shadow-xl active:cursor-grabbing touch-none sm:w-[270px]"
-                >
-                  <img
-                    src={safePhotos[0]}
-                    alt="Pratinjau foto tanpa frame 4:3"
-                    draggable={false}
-                    className="h-full w-full select-none object-cover transition-[filter] duration-150"
-                    style={{
-                      filter: activeFilterCss,
-                      transform: `scale(${activeSlotTransform.zoom}) translate(${activeSlotTransform.offsetX * 22}%, ${activeSlotTransform.offsetY * 22}%)`,
-                    }}
-                  />
-                </div>
-              ) : activeTheme.isMirrorFrame ? (
-                <div className="relative aspect-[3/4] w-[240px] overflow-hidden rounded-xl bg-[#120807] shadow-xl sm:w-[270px]">
-                  <img
-                    src={MIRROR_FRAME_BG_URL}
-                    alt={`Bingkai foto pernikahan ${config.coupleNames}`}
-                    draggable={false}
-                    className="pointer-events-none absolute left-0 w-full select-none object-cover"
-                    style={{
-                      top: '3.125%',
-                      height: '93.75%',
-                    }}
-                  />
-                  {/* Interactive Oval Photo Aperture aligned to 1080x1350 inside 1080x1440 */}
+            {isSingleMode ? (
+              /* MODE A: 4:5 · 1 Foto */
+              activeTheme.isHappyWedding ? (
+                <div className="relative aspect-[4/5] w-[240px] overflow-hidden rounded-xl bg-[#141212] shadow-xl sm:w-[270px]">
+                  {/* Top Photo Region (51.185% height = 691 / 1350) */}
                   <div
                     onPointerDown={(e) => handlePointerDown(0, e)}
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerUp}
                     onPointerCancel={handlePointerUp}
-                    className="absolute cursor-grab overflow-hidden active:cursor-grabbing touch-none"
-                    style={{
-                      left: '25.74%',
-                      top: '23.68%',
-                      width: '48.33%',
-                      height: '50.56%',
-                      borderRadius: '50%',
-                    }}
+                    className="relative w-full cursor-grab overflow-hidden active:cursor-grabbing touch-none"
+                    style={{ height: '51.185%' }}
                   >
                     <img
                       src={safePhotos[0]}
@@ -309,16 +291,82 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                     />
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 rounded-[50%]"
-                      style={{
-                        boxShadow: 'inset 0 2px 12px rgba(18, 12, 10, 0.58)',
-                      }}
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/45 to-transparent"
                     />
+                    <Sparkles
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-4 top-6 h-3 w-3 text-white/85"
+                    />
+                    <Sparkles
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-5 top-5 h-2.5 w-2.5 text-white/85"
+                    />
+                    <span className="pointer-events-none absolute left-2.5 top-2 text-[7px] font-bold tracking-wider text-white drop-shadow">
+                      {dateCode}
+                    </span>
+                    <span className="pointer-events-none absolute bottom-2 right-2.5 text-[7px] font-bold tracking-wider text-white uppercase drop-shadow">
+                      {config.coupleNames}
+                    </span>
                   </div>
+
+                  {/* Lower Happy Wedding Panel (covers y=671..1350 preserving H arch) */}
+                  <img
+                    src={HAPPY_WEDDING_BOTTOM_URL}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                    className="pointer-events-none absolute inset-x-0 bottom-0 w-full select-none"
+                    style={{ top: '49.704%', height: '50.296%' }}
+                  />
+
+                  {/* 4 Mini Cutout Photo Squares in bottom panel */}
+                  {HAPPY_WEDDING_MINI_BOXES.map((box, idx) => (
+                    <div
+                      key={idx}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute overflow-hidden"
+                      style={{
+                        left: `${(box.x / 1080) * 100}%`,
+                        top: `${(box.y / 1350) * 100}%`,
+                        width: `${(box.w / 1080) * 100}%`,
+                        height: `${(box.h / 1350) * 100}%`,
+                      }}
+                    >
+                      <img
+                        src={safePhotos[0]}
+                        alt=""
+                        draggable={false}
+                        className="h-full w-full object-cover"
+                        style={{
+                          filter: activeFilterCss,
+                          transform: `scale(${activeSlotTransform.zoom}) translate(${activeSlotTransform.offsetX * 22}%, ${activeSlotTransform.offsetY * 22}%)`,
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : activeTheme.isNoFrame ? (
+                <div
+                  onPointerDown={(e) => handlePointerDown(0, e)}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  onPointerCancel={handlePointerUp}
+                  className="relative aspect-[4/5] w-[240px] cursor-grab overflow-hidden rounded-xl bg-zinc-900 shadow-xl active:cursor-grabbing touch-none sm:w-[270px]"
+                >
+                  <img
+                    src={safePhotos[0]}
+                    alt="Pratinjau foto tanpa frame 4:5"
+                    draggable={false}
+                    className="h-full w-full select-none object-cover transition-[filter] duration-150"
+                    style={{
+                      filter: activeFilterCss,
+                      transform: `scale(${activeSlotTransform.zoom}) translate(${activeSlotTransform.offsetX * 22}%, ${activeSlotTransform.offsetY * 22}%)`,
+                    }}
+                  />
                 </div>
               ) : (
                 <div
-                  className="relative flex aspect-[3/4] w-[240px] flex-col justify-between overflow-hidden rounded-xl p-3.5 shadow-xl transition-colors duration-200 sm:w-[270px]"
+                  className="relative flex aspect-[4/5] w-[240px] flex-col justify-between overflow-hidden rounded-xl p-3.5 shadow-xl transition-colors duration-200 sm:w-[270px]"
                   style={{
                     background: `linear-gradient(155deg, ${activeTheme.bgPrimary}, ${activeTheme.bgSecondary})`,
                     border: `1.5px solid ${activeTheme.accentGold}66`,
@@ -444,9 +492,72 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                 </div>
               )
             ) : /* MODE B: 9:16 Story · Grid 4 Foto */
-            activeTheme.isNoFrame ? (
+            activeTheme.isHappyWedding ? (
+              <div className="relative aspect-[9/16] w-[212px] overflow-hidden rounded-xl bg-[#141212] shadow-xl sm:w-[234px]">
+                {/* Top 2x2 Grid Region (65.677% height = 1261 / 1920) */}
+                <div
+                  className="relative flex w-full flex-col justify-between px-1.5 pt-4 pb-4"
+                  style={{ height: '65.677%' }}
+                >
+                  <span className="pointer-events-none absolute left-2 top-1.5 text-[6px] font-bold tracking-wider text-white">
+                    {dateCode}
+                  </span>
+
+                  <div className="grid h-full w-full grid-cols-2 grid-rows-2 gap-1">
+                    {[0, 1, 2, 3].map((slotIdx) =>
+                      renderGridCell(slotIdx, 'happy-wedding')
+                    )}
+                  </div>
+
+                  <span className="pointer-events-none absolute bottom-1.5 right-2 text-[6px] font-bold tracking-wider text-white uppercase">
+                    {config.coupleNames}
+                  </span>
+                </div>
+
+                {/* Bottom Happy Wedding Textured Panel (anchored at bottom) */}
+                <img
+                  src={HAPPY_WEDDING_BOTTOM_URL}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="pointer-events-none absolute inset-x-0 bottom-0 w-full select-none"
+                  style={{ height: '35.365%' }}
+                />
+
+                {/* 4 Mini Cutout Photo Squares in bottom panel */}
+                {HAPPY_WEDDING_MINI_BOXES.map((box, idx) => {
+                  const t = getSlotTransform(idx);
+                  return (
+                    <div
+                      key={idx}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute overflow-hidden"
+                      style={{
+                        left: `${(box.x / 1080) * 100}%`,
+                        top: `${((box.y + 570) / 1920) * 100}%`,
+                        width: `${(box.w / 1080) * 100}%`,
+                        height: `${(box.h / 1920) * 100}%`,
+                      }}
+                    >
+                      <img
+                        src={safePhotos[idx]}
+                        alt=""
+                        draggable={false}
+                        className="h-full w-full object-cover"
+                        style={{
+                          filter: activeFilterCss,
+                          transform: `scale(${t.zoom}) translate(${t.offsetX * 22}%, ${t.offsetY * 22}%)`,
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ) : activeTheme.isNoFrame ? (
               <div className="grid aspect-[9/16] w-[212px] grid-cols-2 grid-rows-2 gap-1.5 overflow-hidden rounded-xl bg-[#FAF9F6] p-1.5 shadow-xl sm:w-[234px]">
-                {[0, 1, 2, 3].map((slotIdx) => renderGridCell(slotIdx, true))}
+                {[0, 1, 2, 3].map((slotIdx) =>
+                  renderGridCell(slotIdx, 'no-frame')
+                )}
               </div>
             ) : (
               <div
@@ -540,7 +651,9 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                 </div>
 
                 <div className="relative z-10 my-2 grid flex-1 grid-cols-2 grid-rows-2 gap-1.5">
-                  {[0, 1, 2, 3].map((slotIdx) => renderGridCell(slotIdx, false))}
+                  {[0, 1, 2, 3].map((slotIdx) =>
+                    renderGridCell(slotIdx, 'ornate')
+                  )}
                 </div>
 
                 <div className="relative z-10 pb-0.5 text-center">
@@ -567,15 +680,12 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                   type="button"
                   aria-label="Perkecil foto"
                   onClick={() =>
-                    updateSlotTransform(
-                      layoutMode === 'grid-9-16' ? activeSlotIndex : 0,
-                      {
-                        zoom: Math.max(
-                          1,
-                          Number((activeSlotTransform.zoom - 0.15).toFixed(2))
-                        ),
-                      }
-                    )
+                    updateSlotTransform(isSingleMode ? 0 : activeSlotIndex, {
+                      zoom: Math.max(
+                        1,
+                        Number((activeSlotTransform.zoom - 0.15).toFixed(2))
+                      ),
+                    })
                   }
                   className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
                 >
@@ -588,15 +698,12 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                   type="button"
                   aria-label="Perbesar foto"
                   onClick={() =>
-                    updateSlotTransform(
-                      layoutMode === 'grid-9-16' ? activeSlotIndex : 0,
-                      {
-                        zoom: Math.min(
-                          2.2,
-                          Number((activeSlotTransform.zoom + 0.15).toFixed(2))
-                        ),
-                      }
-                    )
+                    updateSlotTransform(isSingleMode ? 0 : activeSlotIndex, {
+                      zoom: Math.min(
+                        2.2,
+                        Number((activeSlotTransform.zoom + 0.15).toFixed(2))
+                      ),
+                    })
                   }
                   className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
                 >
@@ -614,7 +721,7 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
               </button>
             </div>
 
-            {/* Frame Options Row (Black mirror only appears for 4:3) */}
+            {/* Frame Options Row */}
             <div
               className="mt-2.5 flex w-full max-w-md items-center justify-start gap-2 overflow-x-auto px-2 pb-1 sm:justify-center"
               role="group"
@@ -648,7 +755,7 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
             </div>
           </div>
 
-          {/* Circular Filter Strip + Primary CTA */}
+          {/* Circular Filter Strip + Voice Option CTAs */}
           <div className="mt-4 w-full max-w-md border-t border-zinc-200/80 pt-4">
             <p className="mb-2.5 text-center text-xs font-medium text-zinc-500">
               Filter
@@ -701,14 +808,14 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
               })}
             </div>
 
-            <div className="mt-4">
+            <div className="mt-4 flex flex-col gap-2">
               <button
                 type="button"
-                onClick={handleContinue}
-                disabled={isProcessing}
+                onClick={() => void handleExportAndProceed('voice')}
+                disabled={processingMode !== null}
                 className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#D91B3A] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#BE1531] active:scale-[0.98] disabled:opacity-70"
               >
-                {isProcessing ? (
+                {processingMode === 'voice' ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
                     <span>Memproses foto...</span>
@@ -717,6 +824,25 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                   <>
                     <span>Lanjut ke Pesan Suara</span>
                     <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleExportAndProceed('skip')}
+                disabled={processingMode !== null}
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white/85 px-5 py-2.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-white hover:text-zinc-950 disabled:opacity-70"
+              >
+                {processingMode === 'skip' ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Memproses foto...</span>
+                  </>
+                ) : (
+                  <>
+                    <MicOff className="h-3.5 w-3.5 text-zinc-500" />
+                    <span>Tanpa Pesan Suara · Langsung Isi Ucapan</span>
                   </>
                 )}
               </button>

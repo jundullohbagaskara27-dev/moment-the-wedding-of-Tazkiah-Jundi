@@ -1,0 +1,140 @@
+{
+  "entities": {
+    "GuestSubmission": {
+      "title": "GuestSubmission",
+      "description": "A wedding guest photobooth entry with framed photo, optional voice note, and wishes.",
+      "type": "object",
+      "properties": {
+        "guestName": {
+          "type": "string",
+          "description": "Guest display name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "wish": {
+          "type": "string",
+          "description": "Optional wedding wishes and prayers",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "framedImageUrl": {
+          "type": "string",
+          "description": "Framed JPEG data URL safely sized for Firestore storage",
+          "minLength": 1,
+          "maxLength": 850000
+        },
+        "filterId": {
+          "type": "string",
+          "description": "Applied photo filter preset ID",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "frameThemeId": {
+          "type": "string",
+          "description": "Applied frame theme ID",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "layoutMode": {
+          "type": "string",
+          "description": "Photo layout ratio mode",
+          "enum": ["single-4-5", "grid-9-16", "single-4-3"]
+        },
+        "voiceNoteUrl": {
+          "type": "string",
+          "description": "Optional audio recording data URL",
+          "minLength": 0,
+          "maxLength": 300000
+        },
+        "voiceDurationSec": {
+          "type": "number",
+          "description": "Voice note duration in seconds (0-60)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of submission"
+        }
+      },
+      "required": [
+        "guestName",
+        "wish",
+        "framedImageUrl",
+        "filterId",
+        "frameThemeId",
+        "layoutMode",
+        "voiceDurationSec",
+        "createdAt"
+      ]
+    },
+    "EventConfig": {
+      "title": "EventConfig",
+      "description": "Public wedding photobooth display and QR card configuration.",
+      "type": "object",
+      "properties": {
+        "coupleNames": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "monogram": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 140
+        },
+        "eventDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "venue": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "coverPhotoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400000
+        },
+        "qrCardShape": {
+          "type": "string",
+          "enum": ["klasik-emas", "arch-kubah", "modern", "kartu-meja"]
+        },
+        "qrCardColor": {
+          "type": "string",
+          "enum": ["maroon", "pink-nude", "floral", "emerald", "navy", "hitam", "cream"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "coupleNames",
+        "monogram",
+        "subtitle",
+        "eventDate",
+        "venue",
+        "qrCardShape",
+        "qrCardColor",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/GuestSubmission" },
+      "description": "Shared wedding photobooth submissions visible, downloadable, and removable by guests in Galeri Tamu."
+    },
+    "/event_config/{configId}": {
+      "schema": { "$ref": "#/entities/EventConfig" },
+      "description": "Shared wedding event display configuration."
+    }
+  }
+}

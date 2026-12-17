@@ -10,7 +10,7 @@ import {
   drawFloralDividerOnCanvas,
 } from '../components/FloralOrnaments';
 import watercolorGardenUrl from '../assets/watercolor-garden.jpeg';
-import mirrorFrameUrl from '../assets/mirror-frame.jpeg';
+import happyWeddingBottomUrl from '../assets/happy-wedding-bottom.png';
 
 export interface FilterPreset {
   id: PhotoFilterId;
@@ -29,8 +29,14 @@ export const PHOTO_FILTERS: FilterPreset[] = [
 ];
 
 export const WATERCOLOR_THEME_BG_URL = watercolorGardenUrl;
+export const HAPPY_WEDDING_BOTTOM_URL = happyWeddingBottomUrl;
 
-export const MIRROR_FRAME_BG_URL = mirrorFrameUrl;
+export const HAPPY_WEDDING_MINI_BOXES = [
+  { x: 829, y: 758, w: 55, h: 54 },
+  { x: 980, y: 1153, w: 54, h: 54 },
+  { x: 410, y: 1255, w: 54, h: 54 },
+  { x: 819, y: 1265, w: 55, h: 54 },
+] as const;
 
 export interface FrameTheme {
   id: FrameThemeId;
@@ -42,23 +48,22 @@ export interface FrameTheme {
   textMuted: string;
   swatchColor: string;
   hasWatercolorBg?: boolean;
-  isMirrorFrame?: boolean;
+  isHappyWedding?: boolean;
   isNoFrame?: boolean;
   onlyForLayout?: PhotoLayoutMode;
 }
 
 export const FRAME_THEMES: FrameTheme[] = [
   {
-    id: 'mirror',
-    label: 'Cermin Hitam',
-    bgPrimary: '#120807',
-    bgSecondary: '#120807',
-    accentGold: '#C8BFA8',
-    textPrimary: '#F5EFE6',
-    textMuted: '#C7BDB1',
-    swatchColor: '#1E1412',
-    isMirrorFrame: true,
-    onlyForLayout: 'single-4-3',
+    id: 'happy-wedding',
+    label: 'Happy Wedding',
+    bgPrimary: '#141212',
+    bgSecondary: '#ECE8E0',
+    accentGold: '#F3C7CD',
+    textPrimary: '#FFFFFF',
+    textMuted: '#4A3A3A',
+    swatchColor: '#F3C7CD',
+    isHappyWedding: true,
   },
   {
     id: 'none',
@@ -80,7 +85,6 @@ export const FRAME_THEMES: FrameTheme[] = [
     textPrimary: '#283529',
     textMuted: '#637362',
     swatchColor: '#E8B8BC',
-    hasWatercolorBg: true,
   },
   {
     id: 'emerald',
@@ -128,6 +132,40 @@ export function getFrameTheme(themeId: FrameThemeId): FrameTheme {
   return FRAME_THEMES.find((t) => t.id === themeId) ?? FRAME_THEMES[0];
 }
 
+export function formatCompactDateCode(eventDate: string): string {
+  const digits = eventDate.match(/\d+/g);
+  if (!digits || digits.length < 2) return '261226';
+  const day = digits[0].padStart(2, '0').slice(-2);
+  const year = digits[digits.length - 1].slice(-2).padStart(2, '0');
+  const lower = eventDate.toLowerCase();
+  const monthMap: Record<string, string> = {
+    jan: '01',
+    feb: '02',
+    mar: '03',
+    apr: '04',
+    mei: '05',
+    may: '05',
+    jun: '06',
+    jul: '07',
+    agu: '08',
+    aug: '08',
+    sep: '09',
+    okt: '10',
+    oct: '10',
+    nov: '11',
+    des: '12',
+    dec: '12',
+  };
+  let month = '12';
+  for (const [key, val] of Object.entries(monthMap)) {
+    if (lower.includes(key)) {
+      month = val;
+      break;
+    }
+  }
+  return `${day}${month}${year}`;
+}
+
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -136,6 +174,59 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     img.onerror = (err) => reject(err);
     img.src = src;
   });
+}
+
+function exportBoundedJpeg(
+  canvas: HTMLCanvasElement,
+  maxLengthChars = 760000
+): string {
+  for (const quality of [0.88, 0.78, 0.68, 0.58]) {
+    const url = canvas.toDataURL('image/jpeg', quality);
+    if (url.length <= maxLengthChars) {
+      return url;
+    }
+  }
+  const scaled = document.createElement('canvas');
+  scaled.width = Math.round(canvas.width * 0.8);
+  scaled.height = Math.round(canvas.height * 0.8);
+  const sCtx = scaled.getContext('2d');
+  if (sCtx) {
+    sCtx.drawImage(canvas, 0, 0, scaled.width, scaled.height);
+    return scaled.toDataURL('image/jpeg', 0.72);
+  }
+  return canvas.toDataURL('image/jpeg', 0.58);
+}
+
+function drawSparkleStar(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  outerR: number,
+  points = 6,
+  filled = true
+) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.beginPath();
+  const innerR = outerR * 0.28;
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const angle = (i * Math.PI) / points - Math.PI / 2;
+    const x = Math.cos(angle) * r;
+    const y = Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  if (filled) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.fill();
+  } else {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawCornerFlourish(
@@ -243,85 +334,107 @@ export async function composeFramedPhotoDataUrl(params: {
     };
 
   // ==========================================================
-  // MODE A: 4:3 (Portrait 3:4 / 4:5 · 1 Foto)
+  // MODE A: 4:5 (1080 x 1350 · 1 Foto)
   // ==========================================================
-  if (layoutMode === 'single-4-3') {
+  if (layoutMode === 'single-4-5' || layoutMode === 'single-4-3') {
     const img = loadedImages[0];
     const transform = getSlotTransform(0);
-
-    // 1. Black Vintage Mirror Frame (restricted to 4:3 · 1 Foto)
-    if (theme.isMirrorFrame) {
-      const W = 1080;
-      const H = 1440; // clean 3:4 portrait phone ratio
-      const canvas = document.createElement('canvas');
-      canvas.width = W;
-      canvas.height = H;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas 2D unavailable');
-
-      ctx.fillStyle = '#120807';
-      ctx.fillRect(0, 0, W, H);
-
-      const frameImg = await loadImage(MIRROR_FRAME_BG_URL);
-      const offsetY = 45; // centers 1080x1350 mirror inside 1080x1440
-      ctx.drawImage(frameImg, 0, offsetY, 1080, 1350);
-
-      const cx = 539;
-      const cy = offsetY + 660;
-      const rx = 261;
-      const ry = 364;
-      const boxX = cx - rx;
-      const boxY = cy - ry;
-      const boxW = rx * 2;
-      const boxH = ry * 2;
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.clip();
-
-      drawCoverFittedImage(
-        ctx,
-        img,
-        boxX,
-        boxY,
-        boxW,
-        boxH,
-        transform,
-        adjustment.filterId,
-        filterCss
-      );
-
-      ctx.strokeStyle = 'rgba(18, 12, 10, 0.52)';
-      ctx.lineWidth = 10;
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
-      ctx.shadowBlur = 16;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx + 2, ry + 2, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
-      if (guestName && guestName.trim()) {
-        ctx.save();
-        ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(245, 239, 230, 0.85)';
-        ctx.font = 'italic 500 24px "Playfair Display", Georgia, serif';
-        ctx.fillText(`Captured by ${guestName.trim()} · ${eventDate}`, W / 2, H - 16);
-        ctx.restore();
-      }
-
-      return canvas.toDataURL('image/jpeg', 0.92);
-    }
-
     const W = 1080;
-    const H = 1440;
+    const H = 1350; // exact 4:5 ratio
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D unavailable');
 
-    // 2. Tanpa Frame (Full-bleed 4:3 / 3:4)
+    // 1. Happy Wedding Frame (Top photo + textured "Happy Wedding" lower panel)
+    if (theme.isHappyWedding) {
+      const splitY = 691;
+      ctx.fillStyle = '#141212';
+      ctx.fillRect(0, 0, W, splitY);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, W, splitY);
+      ctx.clip();
+      drawCoverFittedImage(
+        ctx,
+        img,
+        0,
+        0,
+        W,
+        splitY,
+        transform,
+        adjustment.filterId,
+        filterCss
+      );
+      const bottomShade = ctx.createLinearGradient(0, splitY - 140, 0, splitY);
+      bottomShade.addColorStop(0, 'rgba(0,0,0,0)');
+      bottomShade.addColorStop(1, 'rgba(0,0,0,0.42)');
+      ctx.fillStyle = bottomShade;
+      ctx.fillRect(0, splitY - 140, W, 140);
+      ctx.restore();
+
+      // Sparkle accents over upper photo
+      drawSparkleStar(ctx, 310, 86, 15, 6, true);
+      drawSparkleStar(ctx, 922, 86, 14, 6, true);
+      drawSparkleStar(ctx, 84, 144, 17, 5, false);
+      drawSparkleStar(ctx, 774, 244, 14, 6, true);
+      drawSparkleStar(ctx, 676, 444, 15, 6, true);
+      drawSparkleStar(ctx, 90, 520, 15, 6, true);
+      drawSparkleStar(ctx, 962, 502, 17, 5, false);
+
+      // Date stamp top-left + couple names bottom-right of photo region
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.55)';
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'left';
+      ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(formatCompactDateCode(eventDate), 46, 44);
+
+      ctx.textAlign = 'right';
+      ctx.font = '700 23px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(coupleNames.toUpperCase(), W - 46, splitY - 24);
+      ctx.restore();
+
+      // Bottom Happy Wedding textured panel overlay (preserving top arch of H)
+      const bottomImg = await loadImage(HAPPY_WEDDING_BOTTOM_URL);
+      ctx.drawImage(bottomImg, 0, 671, 1080, 679);
+
+      // Mini photo squares inside the Happy Wedding panel
+      for (const box of HAPPY_WEDDING_MINI_BOXES) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(box.x, box.y, box.w, box.h);
+        ctx.clip();
+        drawCoverFittedImage(
+          ctx,
+          img,
+          box.x,
+          box.y,
+          box.w,
+          box.h,
+          transform,
+          adjustment.filterId,
+          filterCss
+        );
+        ctx.restore();
+      }
+
+      if (guestName && guestName.trim()) {
+        ctx.save();
+        ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(58, 42, 42, 0.72)';
+        ctx.font = 'italic 500 22px "Playfair Display", Georgia, serif';
+        ctx.fillText(`Captured by ${guestName.trim()}`, 44, H - 24);
+        ctx.restore();
+      }
+
+      return exportBoundedJpeg(canvas);
+    }
+
+    // 2. Tanpa Frame (Full-bleed 4:5)
     if (theme.isNoFrame) {
       drawCoverFittedImage(
         ctx,
@@ -334,10 +447,10 @@ export async function composeFramedPhotoDataUrl(params: {
         adjustment.filterId,
         filterCss
       );
-      return canvas.toDataURL('image/jpeg', 0.92);
+      return exportBoundedJpeg(canvas);
     }
 
-    // 3. Standard Ornate 4:3 (3:4) Frame (Taman Bunga, Emerald, Maroon, Ivory)
+    // 3. Standard Ornate 4:5 Frame (Taman Bunga, Emerald, Maroon, Ivory)
     const bgGrad = ctx.createLinearGradient(0, 0, W, H);
     bgGrad.addColorStop(0, theme.bgPrimary);
     bgGrad.addColorStop(1, theme.bgSecondary);
@@ -392,20 +505,20 @@ export async function composeFramedPhotoDataUrl(params: {
     ctx.textAlign = 'center';
     ctx.fillStyle = theme.textMuted;
     ctx.font = '600 22px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText('THE WEDDING OF', W / 2, 128);
+    ctx.fillText('THE WEDDING OF', W / 2, 120);
 
     ctx.fillStyle = theme.hasWatercolorBg ? theme.textPrimary : theme.accentGold;
-    ctx.font = '600 62px "Playfair Display", Georgia, serif';
-    ctx.fillText(coupleNames, W / 2, 198);
+    ctx.font = '600 60px "Playfair Display", Georgia, serif';
+    ctx.fillText(coupleNames, W / 2, 188);
 
     const divPetal = theme.id === 'ivory' ? '#DFA6AE' : '#F3C7CD';
     const divLeaf = theme.id === 'ivory' ? '#6D856F' : '#8BA88E';
-    drawFloralDividerOnCanvas(ctx, W / 2, 232, divPetal, divLeaf, theme.accentGold);
+    drawFloralDividerOnCanvas(ctx, W / 2, 222, divPetal, divLeaf, theme.accentGold);
 
     const photoX = 112;
-    const photoY = 276;
+    const photoY = 264;
     const photoW = W - 224; // 856
-    const photoH = 944;
+    const photoH = 876;
     const archRadius = 28;
 
     ctx.strokeStyle = theme.accentGold;
@@ -437,19 +550,18 @@ export async function composeFramedPhotoDataUrl(params: {
     ctx.fillText(
       guestName && guestName.trim() ? `Captured by ${guestName.trim()}` : 'Capture Moment',
       W / 2,
-      1312
+      1226
     );
 
     ctx.fillStyle = theme.textMuted;
     ctx.font = '500 20px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(eventDate.toUpperCase(), W / 2, 1356);
+    ctx.fillText(eventDate.toUpperCase(), W / 2, 1270);
 
-    return canvas.toDataURL('image/jpeg', 0.92);
+    return exportBoundedJpeg(canvas);
   }
 
   // ==========================================================
   // MODE B: 9:16 Story · Grid 4 Foto (1080 x 1920, 2x2 grid)
-  // Note: Black mirror frame is excluded from 9:16 mode.
   // ==========================================================
   const W = 1080;
   const H = 1920;
@@ -461,7 +573,102 @@ export async function composeFramedPhotoDataUrl(params: {
 
   const safeImages = [0, 1, 2, 3].map((idx) => loadedImages[idx % loadedImages.length]);
 
-  // 1. Tanpa Frame 9:16 Grid 4 Foto (full-bleed Story 2x2 collage)
+  // 1. Happy Wedding Frame for 9:16 Grid 4 Foto
+  if (theme.isHappyWedding) {
+    const splitY = 1261;
+    ctx.fillStyle = '#141212';
+    ctx.fillRect(0, 0, W, splitY);
+
+    const gridPadX = 24;
+    const gridTop = 64;
+    const gridBottom = splitY - 54;
+    const gap = 14;
+    const cellW = (W - gridPadX * 2 - gap) / 2;
+    const cellH = (gridBottom - gridTop - gap) / 2;
+
+    for (let i = 0; i < 4; i++) {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const cellX = gridPadX + col * (cellW + gap);
+      const cellY = gridTop + row * (cellH + gap);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(cellX, cellY, cellW, cellH, 10);
+      ctx.clip();
+      drawCoverFittedImage(
+        ctx,
+        safeImages[i],
+        cellX,
+        cellY,
+        cellW,
+        cellH,
+        getSlotTransform(i),
+        adjustment.filterId,
+        filterCss
+      );
+      ctx.restore();
+    }
+
+    // Sparkle accents over grid
+    drawSparkleStar(ctx, 320, 108, 14, 6, true);
+    drawSparkleStar(ctx, 940, 120, 13, 6, true);
+    drawSparkleStar(ctx, 90, 620, 16, 5, false);
+    drawSparkleStar(ctx, 540, 634, 15, 6, true);
+    drawSparkleStar(ctx, 980, 680, 14, 6, true);
+    drawSparkleStar(ctx, 180, 1140, 14, 6, true);
+
+    // Date stamp top-left + couple names bottom-right above paper border
+    ctx.save();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'left';
+    ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(formatCompactDateCode(eventDate), 34, 42);
+
+    ctx.textAlign = 'right';
+    ctx.font = '700 23px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(coupleNames.toUpperCase(), W - 34, splitY - 18);
+    ctx.restore();
+
+    // Bottom Happy Wedding textured panel overlay (anchored at bottom)
+    const bottomImg = await loadImage(HAPPY_WEDDING_BOTTOM_URL);
+    const bottomOffset = H - 1350; // 570
+    ctx.drawImage(bottomImg, 0, 671 + bottomOffset, 1080, 679);
+
+    // Mini photo squares inside the Happy Wedding panel (one per grid shot!)
+    HAPPY_WEDDING_MINI_BOXES.forEach((box, idx) => {
+      const targetY = box.y + bottomOffset;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(box.x, targetY, box.w, box.h);
+      ctx.clip();
+      drawCoverFittedImage(
+        ctx,
+        safeImages[idx],
+        box.x,
+        targetY,
+        box.w,
+        box.h,
+        getSlotTransform(idx),
+        adjustment.filterId,
+        filterCss
+      );
+      ctx.restore();
+    });
+
+    if (guestName && guestName.trim()) {
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(58, 42, 42, 0.72)';
+      ctx.font = 'italic 500 22px "Playfair Display", Georgia, serif';
+      ctx.fillText(`Captured by ${guestName.trim()}`, 44, H - 24);
+      ctx.restore();
+    }
+
+    return exportBoundedJpeg(canvas);
+  }
+
+  // 2. Tanpa Frame 9:16 Grid 4 Foto (full-bleed Story 2x2 collage)
   if (theme.isNoFrame) {
     ctx.fillStyle = '#FAF9F6';
     ctx.fillRect(0, 0, W, H);
@@ -494,10 +701,10 @@ export async function composeFramedPhotoDataUrl(params: {
       ctx.restore();
     }
 
-    return canvas.toDataURL('image/jpeg', 0.92);
+    return exportBoundedJpeg(canvas);
   }
 
-  // 2. Ornate 9:16 Story Grid 4 Foto (Taman Bunga, Emerald, Maroon, Ivory)
+  // 3. Ornate 9:16 Story Grid 4 Foto (Taman Bunga, Emerald, Maroon, Ivory)
   const bgGrad = ctx.createLinearGradient(0, 0, W, H);
   bgGrad.addColorStop(0, theme.bgPrimary);
   bgGrad.addColorStop(1, theme.bgSecondary);
@@ -562,14 +769,13 @@ export async function composeFramedPhotoDataUrl(params: {
   const divLeaf = theme.id === 'ivory' ? '#6D856F' : '#8BA88E';
   drawFloralDividerOnCanvas(ctx, W / 2, 270, divPetal, divLeaf, theme.accentGold);
 
-  // 2x2 Grid Area inside 1080 x 1920
   const gridLeft = 92;
   const gridTop = 324;
-  const gridW = W - 184; // 896
+  const gridW = W - 184;
   const gridH = 1316;
   const gap = 22;
-  const cellW = (gridW - gap) / 2; // 437
-  const cellH = (gridH - gap) / 2; // 647
+  const cellW = (gridW - gap) / 2;
+  const cellH = (gridH - gap) / 2;
 
   for (let i = 0; i < 4; i++) {
     const col = i % 2;
@@ -614,7 +820,7 @@ export async function composeFramedPhotoDataUrl(params: {
   ctx.font = '500 22px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(eventDate.toUpperCase(), W / 2, 1794);
 
-  return canvas.toDataURL('image/jpeg', 0.92);
+  return exportBoundedJpeg(canvas);
 }
 
 export function playCountdownTone(finalTick = false) {

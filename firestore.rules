@@ -1,0 +1,107 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+        'guestName',
+        'wish',
+        'framedImageUrl',
+        'filterId',
+        'frameThemeId',
+        'layoutMode',
+        'voiceDurationSec',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'guestName',
+        'wish',
+        'framedImageUrl',
+        'filterId',
+        'frameThemeId',
+        'layoutMode',
+        'voiceNoteUrl',
+        'voiceDurationSec',
+        'createdAt'
+      ])
+      && data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 80
+      && data.wish is string && data.wish.size() <= 500
+      && data.framedImageUrl is string && data.framedImageUrl.size() >= 1 && data.framedImageUrl.size() <= 850000
+      && data.filterId is string && data.filterId.size() >= 1 && data.filterId.size() <= 30
+      && data.frameThemeId is string && data.frameThemeId.size() >= 1 && data.frameThemeId.size() <= 30
+      && data.layoutMode in ['single-4-5', 'grid-9-16', 'single-4-3']
+      && (!('voiceNoteUrl' in data) || data.voiceNoteUrl == null || (data.voiceNoteUrl is string && data.voiceNoteUrl.size() <= 300000))
+      && data.voiceDurationSec is number && data.voiceDurationSec >= 0 && data.voiceDurationSec <= 60
+      && data.createdAt == request.time;
+    }
+
+    function isValidEventConfig(data) {
+      return data.keys().hasAll([
+        'coupleNames',
+        'monogram',
+        'subtitle',
+        'eventDate',
+        'venue',
+        'qrCardShape',
+        'qrCardColor',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'coupleNames',
+        'monogram',
+        'subtitle',
+        'eventDate',
+        'venue',
+        'coverPhotoUrl',
+        'qrCardShape',
+        'qrCardColor',
+        'updatedAt'
+      ])
+      && data.coupleNames is string && data.coupleNames.size() >= 1 && data.coupleNames.size() <= 80
+      && data.monogram is string && data.monogram.size() >= 1 && data.monogram.size() <= 12
+      && data.subtitle is string && data.subtitle.size() <= 140
+      && data.eventDate is string && data.eventDate.size() >= 1 && data.eventDate.size() <= 60
+      && data.venue is string && data.venue.size() <= 100
+      && (!('coverPhotoUrl' in data) || data.coverPhotoUrl == null || (data.coverPhotoUrl is string && data.coverPhotoUrl.size() <= 400000))
+      && data.qrCardShape in ['klasik-emas', 'arch-kubah', 'modern', 'kartu-meja']
+      && data.qrCardColor in ['maroon', 'pink-nude', 'floral', 'emerald', 'navy', 'hitam', 'cream']
+      && data.updatedAt == request.time;
+    }
+
+    // Startup connection check document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // Shared wedding photobooth gallery submissions
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId);
+      allow list: if request.query.limit <= 100;
+      allow create: if isValidId(submissionId) && isValidSubmission(incoming());
+      allow update: if false;
+      allow delete: if isValidId(submissionId) && resource != null;
+    }
+
+    // Shared wedding event config
+    match /event_config/{configId} {
+      allow get: if configId == 'main';
+      allow list: if false;
+      allow create, update: if configId == 'main' && isValidEventConfig(incoming());
+      allow delete: if false;
+    }
+  }
+}
