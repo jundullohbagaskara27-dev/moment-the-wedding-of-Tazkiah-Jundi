@@ -644,9 +644,9 @@ export async function composeFramedPhotoDataUrl(params: {
     ctx.fillRect(0, 0, W, H);
 
     const photoX = theme.hasWatercolorBg ? 124 : 114;
-    const photoY = theme.hasWatercolorBg ? 264 : 268;
+    const photoY = theme.hasWatercolorBg ? 272 : 276;
     const photoW = W - photoX * 2;
-    const photoH = theme.hasWatercolorBg ? 802 : 850;
+    const photoH = theme.hasWatercolorBg ? 796 : 844;
     const archRadius = 26;
 
     if (theme.hasWatercolorBg) {
@@ -692,12 +692,12 @@ export async function composeFramedPhotoDataUrl(params: {
     // Header Typography — comfortably inside border and safely above photo window
     ctx.fillStyle = theme.textMuted;
     ctx.font = '600 18px "Plus Jakarta Sans", sans-serif';
-    drawTrackedCenteredText(ctx, 'THE WEDDING OF', W / 2, 108, 5.5);
+    drawTrackedCenteredText(ctx, 'THE WEDDING OF', W / 2, 116, 5.5);
 
     ctx.fillStyle = theme.hasWatercolorBg ? theme.textPrimary : theme.accentGold;
-    drawFittedCenteredTitle(ctx, coupleNames, W / 2, 170, 52, 36, 600);
+    drawFittedCenteredTitle(ctx, coupleNames, W / 2, 176, 52, 36, 600);
 
-    drawFloralDividerOnCanvas(ctx, W / 2, 214, petal, leaf, theme.accentGold);
+    drawFloralDividerOnCanvas(ctx, W / 2, 218, petal, leaf, theme.accentGold);
 
     // Framed Photo Window
     ctx.save();
@@ -899,9 +899,9 @@ export async function composeFramedPhotoDataUrl(params: {
   ctx.fillRect(0, 0, W, H);
 
   const gridLeft = theme.hasWatercolorBg ? 102 : 94;
-  const gridTop = theme.hasWatercolorBg ? 332 : 336;
+  const gridTop = theme.hasWatercolorBg ? 340 : 344;
   const gridW = W - gridLeft * 2;
-  const gridH = theme.hasWatercolorBg ? 1208 : 1294;
+  const gridH = theme.hasWatercolorBg ? 1200 : 1286;
 
   if (theme.hasWatercolorBg) {
     try {
@@ -945,12 +945,12 @@ export async function composeFramedPhotoDataUrl(params: {
   // Header Typography — comfortably centered inside border, well above 2x2 grid
   ctx.fillStyle = theme.textMuted;
   ctx.font = '600 21px "Plus Jakarta Sans", sans-serif';
-  drawTrackedCenteredText(ctx, 'THE WEDDING OF', W / 2, 144, 6);
+  drawTrackedCenteredText(ctx, 'THE WEDDING OF', W / 2, 152, 6);
 
   ctx.fillStyle = theme.hasWatercolorBg ? theme.textPrimary : theme.accentGold;
-  drawFittedCenteredTitle(ctx, coupleNames, W / 2, 222, 60, 40, 640);
+  drawFittedCenteredTitle(ctx, coupleNames, W / 2, 228, 60, 40, 640);
 
-  drawFloralDividerOnCanvas(ctx, W / 2, 272, petal, leaf, theme.accentGold);
+  drawFloralDividerOnCanvas(ctx, W / 2, 278, petal, leaf, theme.accentGold);
 
   // 2x2 Photo Grid
   const gap = 22;

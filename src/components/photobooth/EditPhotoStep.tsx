@@ -417,14 +417,14 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                   <div
                     className="pointer-events-none absolute z-10 rounded-[2px]"
                     style={{
-                      inset: '3.33% 3.33%',
+                      inset: '2.67% 3.33%',
                       border: `1px solid ${activeTheme.accentGold}85`,
                     }}
                   />
                   <div
                     className="pointer-events-none absolute z-10 rounded-[1px]"
                     style={{
-                      inset: '4.81% 4.81%',
+                      inset: '3.85% 4.81%',
                       border: `0.75px solid ${activeTheme.accentGold}47`,
                     }}
                   />
@@ -466,19 +466,19 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                     </>
                   )}
 
-                  {/* Header Typography — aligned inside border and strictly above photo window */}
+                  {/* Header Typography — aligned cleanly below inner border and strictly above photo window */}
                   <div
                     className="pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center justify-center px-9 text-center"
-                    style={{ top: '4.6%', height: '14.4%' }}
+                    style={{ top: '6.6%', height: '13.0%' }}
                   >
                     <p
-                      className="text-[5.2px] font-semibold tracking-[0.28em] uppercase sm:text-[5.8px]"
+                      className="text-[5.2px] font-semibold leading-none tracking-[0.28em] uppercase sm:text-[5.8px]"
                       style={{ color: activeTheme.textMuted }}
                     >
                       The Wedding of
                     </p>
                     <h2
-                      className="mt-0.5 max-w-full truncate font-editorial text-[13px] font-semibold leading-tight sm:text-[14.5px]"
+                      className="mt-0.5 max-w-full truncate font-editorial text-[12.5px] font-semibold leading-[1.1] sm:text-[14px]"
                       style={{
                         color: activeTheme.hasWatercolorBg
                           ? activeTheme.textPrimary
@@ -487,8 +487,8 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                     >
                       {config.coupleNames}
                     </h2>
-                    <div className="mt-0.5 flex h-3.5 w-full items-center justify-center">
-                      <div className="scale-[0.5]">
+                    <div className="mt-0.5 flex h-3 w-full items-center justify-center">
+                      <div className="scale-[0.46]">
                         <FloralDividerOrnament
                           petalColor={ornateColors.petal}
                           leafColor={ornateColors.leaf}
@@ -508,8 +508,8 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                     style={{
                       left: activeTheme.hasWatercolorBg ? '11.48%' : '10.56%',
                       right: activeTheme.hasWatercolorBg ? '11.48%' : '10.56%',
-                      top: activeTheme.hasWatercolorBg ? '19.56%' : '19.85%',
-                      height: activeTheme.hasWatercolorBg ? '59.41%' : '62.96%',
+                      top: activeTheme.hasWatercolorBg ? '20.15%' : '20.44%',
+                      height: activeTheme.hasWatercolorBg ? '58.96%' : '62.52%',
                       border: `1.5px solid ${activeTheme.accentGold}`,
                     }}
                   >
@@ -529,7 +529,7 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                   <div
                     className="pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center justify-center px-5 text-center"
                     style={{
-                      top: activeTheme.hasWatercolorBg ? '78.97%' : '82.81%',
+                      top: activeTheme.hasWatercolorBg ? '79.11%' : '82.96%',
                       bottom: '3.85%',
                     }}
                   >
@@ -704,19 +704,19 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                   </>
                 )}
 
-                {/* Header Typography */}
+                {/* Header Typography — aligned cleanly below inner border */}
                 <div
                   className="pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center justify-center px-8 text-center"
-                  style={{ top: '3.6%', height: '13.2%' }}
+                  style={{ top: '5.5%', height: '11.5%' }}
                 >
                   <p
-                    className="text-[5.2px] font-semibold tracking-[0.28em] uppercase sm:text-[5.8px]"
+                    className="text-[5.2px] font-semibold leading-none tracking-[0.28em] uppercase sm:text-[5.8px]"
                     style={{ color: activeTheme.textMuted }}
                   >
                     The Wedding of
                   </p>
                   <h2
-                    className="mt-0.5 max-w-full truncate font-editorial text-[13px] font-semibold leading-tight sm:text-[14.5px]"
+                    className="mt-0.5 max-w-full truncate font-editorial text-[12.5px] font-semibold leading-[1.1] sm:text-[14px]"
                     style={{
                       color: activeTheme.hasWatercolorBg
                         ? activeTheme.textPrimary
@@ -725,8 +725,8 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                   >
                     {config.coupleNames}
                   </h2>
-                  <div className="mt-0.5 flex h-3.5 w-full items-center justify-center">
-                    <div className="scale-[0.5]">
+                  <div className="mt-0.5 flex h-3 w-full items-center justify-center">
+                    <div className="scale-[0.46]">
                       <FloralDividerOrnament
                         petalColor={ornateColors.petal}
                         leafColor={ornateColors.leaf}
@@ -742,8 +742,8 @@ export const EditPhotoStep: React.FC<EditPhotoStepProps> = ({
                   style={{
                     left: activeTheme.hasWatercolorBg ? '9.44%' : '8.7%',
                     right: activeTheme.hasWatercolorBg ? '9.44%' : '8.7%',
-                    top: activeTheme.hasWatercolorBg ? '17.29%' : '17.5%',
-                    height: activeTheme.hasWatercolorBg ? '62.92%' : '67.4%',
+                    top: activeTheme.hasWatercolorBg ? '17.71%' : '17.92%',
+                    height: activeTheme.hasWatercolorBg ? '62.5%' : '66.98%',
                   }}
                 >
                   {[0, 1, 2, 3].map((slotIdx) =>
